@@ -445,16 +445,21 @@ fn same_named_subtitle(media: &std::path::Path) -> Vec<PathBuf> {
 
 /// Locate the workspace root (where `sidecar/` lives).
 /// 1. `MYVIDEO_PROJECT_ROOT` env override (for the .app bundle);
-/// 2. the compile-time manifest parent (always right for cargo build/run);
+/// 2. walk up from the compile-time crate manifest dir until a directory
+///    containing `sidecar/transcribe.py` is found (correct for any
+///    workspace layout — `crates/<crate>` needs two levels up);
 /// 3. the executable's directory (last resort).
 fn workspace_root() -> PathBuf {
     if let Some(dir) = std::env::var_os("MYVIDEO_PROJECT_ROOT") {
         return PathBuf::from(dir);
     }
-    // Compile-time constant — baked in by cargo, reliable at runtime.
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if let Some(parent) = manifest.parent() {
-        return parent.to_path_buf();
+    let mut dir: Option<&std::path::Path> = Some(manifest.as_path());
+    while let Some(d) = dir {
+        if d.join("sidecar").join("transcribe.py").is_file() {
+            return d.to_path_buf();
+        }
+        dir = d.parent();
     }
     std::env::current_exe()
         .ok()
@@ -493,5 +498,30 @@ impl eframe::App for MyVideoApp {
 impl Drop for MyVideoApp {
     fn drop(&mut self) {
         self.save_project_now();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn workspace_root_finds_the_sidecar() {
+        // On this dev machine the walk-up must land on the real workspace
+        // root (regression for the `crates/sidecar/` bug). CI without the
+        // repo layout only gets the fallback — skip there.
+        let root = workspace_root();
+        if root.join("sidecar").join("transcribe.py").is_file() {
+            assert_eq!(
+                root,
+                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .parent()
+                    .and_then(|p| p.parent())
+                    .expect("manifest parents")
+                    .to_path_buf()
+            );
+        } else {
+            eprintln!("skipping: sidecar not present relative to {root:?}");
+        }
     }
 }
