@@ -443,16 +443,18 @@ fn same_named_subtitle(media: &std::path::Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Locate the workspace root (where `sidecar/` lives) — dev runs use the
-/// CARGO_MANIFEST_DIR parent; installed bundles fall back to the exe dir.
+/// Locate the workspace root (where `sidecar/` lives).
+/// 1. `MYVIDEO_PROJECT_ROOT` env override (for the .app bundle);
+/// 2. the compile-time manifest parent (always right for cargo build/run);
+/// 3. the executable's directory (last resort).
 fn workspace_root() -> PathBuf {
     if let Some(dir) = std::env::var_os("MYVIDEO_PROJECT_ROOT") {
         return PathBuf::from(dir);
     }
-    if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
-        if let Some(parent) = PathBuf::from(manifest).parent() {
-            return parent.to_path_buf();
-        }
+    // Compile-time constant — baked in by cargo, reliable at runtime.
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    if let Some(parent) = manifest.parent() {
+        return parent.to_path_buf();
     }
     std::env::current_exe()
         .ok()

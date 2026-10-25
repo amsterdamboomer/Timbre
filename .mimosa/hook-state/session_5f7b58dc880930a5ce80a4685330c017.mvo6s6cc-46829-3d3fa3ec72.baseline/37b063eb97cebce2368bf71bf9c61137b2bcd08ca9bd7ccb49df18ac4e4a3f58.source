@@ -45,7 +45,10 @@ fn ac2_speaker_cues_parse_with_colors_and_sync() {
         .iter()
         .find(|s| s.name == "Marie")
         .expect("[Marie] recognized as speaker");
-    assert_ne!(jan.color, marie.color, "distinct speakers get distinct colors");
+    assert_ne!(
+        jan.color, marie.color,
+        "distinct speakers get distinct colors"
+    );
 
     // Cue text is clean (prefix stripped into metadata)…
     assert!(
@@ -90,14 +93,15 @@ fn ac3_vtt_and_ass_variants_load() {
 
     // Round-trip through VTT and ASS exports; both must parse back and keep
     // speakers + rough timing.
-    for (format, label) in [
-        (SubtitleFormat::Vtt, "vtt"),
-        (SubtitleFormat::Ass, "ass"),
-    ] {
+    for (format, label) in [(SubtitleFormat::Vtt, "vtt"), (SubtitleFormat::Ass, "ass")] {
         let text = subtitle::save(&doc, format, "{name}: ").expect("serialize");
         let back = subtitle::parse(format, &text).expect("round-trip parse");
         assert_eq!(back.cues.len(), doc.cues.len(), "{label} cue count");
-        let with_speaker = back.cues.iter().filter(|c| c.speaker_name.is_some()).count();
+        let with_speaker = back
+            .cues
+            .iter()
+            .filter(|c| c.speaker_name.is_some())
+            .count();
         assert!(with_speaker >= doc.speakers.len(), "{label} keeps speakers");
         // Timing preserved within 20 ms.
         assert!(
@@ -111,7 +115,10 @@ fn ac3_vtt_and_ass_variants_load() {
 
     // ASS export carries per-speaker styles with distinct colors (FR-5).
     let ass = subtitle::serializers::ass::serialize(&doc, "{name}: ", Some((640, 360))).unwrap();
-    assert!(ass.contains("Style: Speaker:Jan,"), "per-speaker style rows");
+    assert!(
+        ass.contains("Style: Speaker:Jan,"),
+        "per-speaker style rows"
+    );
     assert!(ass.contains("PlayResX: 640"));
     let jan_line = ass
         .lines()
