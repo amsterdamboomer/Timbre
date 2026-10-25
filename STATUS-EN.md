@@ -1,24 +1,28 @@
 # STATUS — MyVideo (English version; STATUS.md is leading)
 
-**State**: 2026-10-25 — Mission M1–M5 complete; the app plays video with
-speaker-labeled subtitles, generates subtitles via local ASR
-(WhisperX/faster-whisper), exports SRT/VTT/ASS. 59 tests green, clippy
-clean, release + unsigned .app build.
+**State**: 2026-10-25 (session 2) — Mission M1–M5 complete; the app plays
+video with speaker-labeled subtitles, generates subtitles via local ASR
+(WhisperX/faster-whisper), exports SRT/VTT/ASS. The 📝 Cues button is now
+always visible (grayed out without subtitles) with a hint in the empty
+editor. 62 tests green, clippy clean, release + unsigned .app build. First
+real transcription run (large-v3 + diarization + token, 111-minute video)
+started and running healthily at last measurement.
 
 ## Live state
 
 | Component | Status |
 |---|---|
 | `cargo build --release` | ✅ (arm64; Intel builds identically — no arch-specific code) |
-| `cargo test --workspace` | ✅ 59 tests (incl. 4 acceptance tests on the fixture + 2 mock-sidecar integration tests) |
+| `cargo test --workspace` | ✅ 62 tests (incl. 2 new headless UI regression tests) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | ✅ clean |
 | App launch (4–5 s smoke) | ✅ runs, logs to `~/Library/Application Support/MyVideo/logs/` |
 | Subtitle overlay + colors + legend | ✅ (AC-2/AC-3 proven headless) |
 | Speaker rename + persistence | ✅ (AC-5) |
 | Offset ±ms + remembered | ✅ (AC-6) |
 | Sidecar handshake (protocol v1) | ✅ whisperx=true, asr_only=true |
-| Real ASR run on fixture | ⏳ see open point 1 (AGENTS.md) |
-| Diarization with HF token | ⏳ open point 2 — token needed from Patrick |
+| Real ASR run | ⏳ large-v3 + diarize + token on a 111-min Jitsi video, running (session 2) |
+| Diarization with HF token | ⏳ same run — result to be verified |
+| Cues button without subs | ✅ always visible, grayed out + hint (session 2) |
 | .app bundle | ✅ `dist/MyVideo.app` (unsigned, per mission scope) |
 | Fixture | ✅ `fixtures/fixture.mp4` (2m12, Xander+Ellen) + `fixture.srt` |
 

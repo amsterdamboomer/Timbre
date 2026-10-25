@@ -7,7 +7,31 @@ dit bestand en STATUS.md zijn harness/project-documentatie (Nederlands).
 
 ## Laatste sessie
 
-**2026-10-25 (sessie 1) — volledige missie M1–M5 uitgevoerd, app werkt.**
+**2026-10-25 (sessie 2, avond) — cue-editor "reageert niet": diagnose + fix.**
+
+- **Diagnose** met nieuwe headless egui-testharness (`MyVideoApp::for_tests`
+  in app.rs + UI-tests in ui.rs; echte app-code via `ctx.run_ui` met
+  gesimuleerde klikken/toetsaanslagen): de 📝 Cues-knop werd **zonder geladen
+  ondertitels helemaal niet gerenderd**; de E-toets bleek in alle geteste
+  toestanden gewoon te werken (mét/zonder subs, na klikken, slider-focus,
+  Settings-focus). E-symptoom bij Patrick: vermoedelijk vensterfocus
+  (native dialoog / ander venster actief).
+- **Fix** (op Patrick's verzoek): knop altijd zichtbaar, **grijs zonder
+  subs** (`add_enabled`); lege cue-editor toont nu een hint (drop / Load
+  subs… / Generate). Regressietests toegevoegd; **62 tests groen**, clippy
+  `-D warnings` schoon, release herbouwd (draaiende app gebruikt nog de oude
+  binary — herstart pakt de fix op).
+- **Eerste echte transcribe-run live**: large-v3 + diarize + HF-token op
+  111 min Jitsi-video (BaF); sidecar gezond (~4,8 kerngebruik), liep bij
+  sessie-einde nog. Settings stonden na sessie 1 al goed ingesteld
+  (nl, token, diarize aan).
+- Patrick's `prefix_pattern` in settings was per ongeluk gewijzigd naar
+  `{name}:  Rob , Patrick` — instructie gegeven om via de preset-knop in
+  Settings te herstellen (extern geen settings.json aangeraakt; het patroon
+  beïnvloedt de lopende transcriptie niet).
+- Zie `docs/sessies/2026-10-25-2.md`.
+
+### Sessie 1 (2026-10-25) — volledige missie M1–M5 uitgevoerd, app werkt.
 
 - **Phase 0**: read-only survey van `~/QDN-Auto/QDN-Publishing-Tools`
   (audio-extractie-flags, whisper.cpp-conventies, speakers-vtt.py
@@ -36,13 +60,13 @@ dit bestand en STATUS.md zijn harness/project-documentatie (Nederlands).
 
 ### Open punten
 
-1. **E2E-ASR-bewijs**: handshake + whisperx/asr_only-import bewezen; echte
-   transcribe-run op de fixture liep vast op model-download (tiny, netwerk
-   OK maar hub-call hing) → retry met gecached `small` + `HF_HUB_OFFLINE=1`
-   stond gepland/onderweg bij sessie-einde. Pyannote-diarization vraagt om
-   Patrick's HF-token (gated modellen) — nog niet getest met echte token.
-2. **Diarization met token** (AC-4 volledig in whisperx-modus) testen zodra
-   token in Settings staat.
+1. **E2E-ASR-bewijs**: eerste echte transcribe-run loopt nu (sessie 2,
+   large-v3 + diarize + token op 111 min Jitsi-video) — afwachten of de run
+   netjes Finished aflevert en de cue-editor auto-opent met sprekers;
+   daarna korter fixture-bewijs met `small` + `HF_HUB_OFFLINE=1` als
+   snelle variant.
+2. **Diarization met token**: wordt live getest in de lopende run (punt 1);
+   resultaat (SPEAKER_00/01 → hernoemen naar Rob/Patrick) nog te verifiëren.
 3. **Security-hook (Mimosa)**: schrijfrecht in dit project verloopt via
    Write/Edit; process-spawning uitsluitend met letterlijk programmanaam +
    `augmented_path()` (patroon vastgelegd in de

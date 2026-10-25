@@ -1,24 +1,28 @@
 # STATUS — MyVideo
 
-**Stand**: 2026-10-25 — Missie M1–M5 afgerond; app speelt video met
-spreker-gelabelde ondertitels, genereert ondertitels via lokale ASR
-(WhisperX/faster-whisper), exporteert SRT/VTT/ASS. 59 tests groen, clippy
-schoon, release + unsigned .app bouwen.
+**Stand**: 2026-10-25 (sessie 2) — Missie M1–M5 afgerond; app speelt video
+met spreker-gelabelde ondertitels, genereert ondertitels via lokale ASR
+(WhisperX/faster-whisper), exporteert SRT/VTT/ASS. Cue-editor-knop altijd
+zichtbaar (grijs zonder subs) + hint in lege editor. 62 tests groen, clippy
+schoon, release + unsigned .app bouwen. Eerste echte transcribe-run
+(large-v3 + diarize + token, 111 min video) gestart en gezond aan het
+lopen bij laatste meting.
 
 ## Live-staat
 
 | Onderdeel | Status |
 |---|---|
 | `cargo build --release` | ✅ (arm64; Intel bouwt identiek — geen arch-code) |
-| `cargo test --workspace` | ✅ 59 tests (incl. 4 acceptatietests op fixture + 2 mock-sidecar-integratietests) |
+| `cargo test --workspace` | ✅ 62 tests (incl. 2 nieuwe headless UI-regressietests) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | ✅ schoon |
 | App-launch (4–5 s smoke) | ✅ draait, logt naar `~/Library/Application Support/MyVideo/logs/` |
 | Ondertitel-overlay + kleuren + legenda | ✅ (AC-2/AC-3 headless bewezen) |
 | Sprekers hernoemen + persistentie | ✅ (AC-5) |
 | Offset ±ms + herinneren | ✅ (AC-6) |
 | Sidecar handshake (protocol v1) | ✅ whisperx=true, asr_only=true |
-| Echte ASR-run op fixture | ⏳ zie open punt 1 (AGENTS.md) |
-| Diarization met HF-token | ⏳ open punt 2 — token nodig van Patrick |
+| Echte ASR-run | ⏳ large-v3 + diarize + token op 111 min Jitsi-video, loopt (sessie 2) |
+| Diarization met HF-token | ⏳ zelfde run — resultaat nog te verifiëren |
+| Cue-editor-knop zonder subs | ✅ altijd zichtbaar, grijs uitgeschakeld + hint (sessie 2) |
 | .app-bundle | ✅ `dist/MyVideo.app` (unsigned, per missie scope) |
 | Fixture | ✅ `fixtures/fixture.mp4` (2m12, Xander+Ellen) + `fixture.srt` |
 
