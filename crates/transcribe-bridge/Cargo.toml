@@ -3,7 +3,7 @@ name = "transcribe-bridge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Python ASR/diarization sidecar lifecycle + JSON protocol (M4)"
+description = "Python ASR/diarization sidecar lifecycle + versioned JSON protocol (M4)"
 
 [dependencies]
 anyhow.workspace = true

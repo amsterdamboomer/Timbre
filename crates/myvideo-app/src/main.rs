@@ -4,6 +4,10 @@
 //! then hands over to the egui app shell.
 
 mod app;
+mod gen;
+mod project;
+mod settings;
+mod ui;
 
 use anyhow::{Context, Result};
 

@@ -2052,9 +2052,11 @@ dependencies = [
  "serde",
  "serde_json",
  "subtitle",
+ "tempfile",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "transcribe-bridge",
 ]
 
 [[package]]

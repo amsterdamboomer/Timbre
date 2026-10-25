@@ -1,50 +1,149 @@
-//! The egui app shell: open/play/scrub UI around [`player_core::Player`].
-//!
-//! M1 scope: open a media file (picker or drag-and-drop), display video,
-//! play/pause, seek bar, ±5 s, volume/mute, speed, fullscreen, playlist.
+//! MyVideo application state: player + subtitles + project persistence +
+//! generation worker wiring. UI layout lives in [`crate::ui`].
 
+use crate::gen::{GenEvent, GenSettings, GenWorker};
+use crate::project::Project;
+use crate::settings::Settings;
 use eframe::egui;
 use player_core::{PlayState, Player};
 use std::path::PathBuf;
+use std::time::Instant;
+use subtitle::SubtitleDocument;
 
-const MEDIA_EXTS: &[&str] = &["mp4", "mov", "mkv", "webm", "avi", "mp3", "wav", "m4a"];
+pub const MEDIA_EXTS: &[&str] = &["mp4", "mov", "mkv", "webm", "avi", "mp3", "wav", "m4a"];
+pub const SUBTITLE_EXTS: &[&str] = &["srt", "vtt", "ass", "ssa"];
+
+/// Progress/status line for the running generation job.
+#[derive(Debug, Clone)]
+pub struct GenProgress {
+    pub job: String,
+    pub name: String,
+    pub stage: String,
+    pub percent: u8,
+    pub message: String,
+}
 
 pub struct MyVideoApp {
-    player: Option<Player>,
-    texture: Option<egui::TextureHandle>,
-    error: Option<String>,
+    pub player: Option<Player>,
+    pub texture: Option<egui::TextureHandle>,
+    pub error: Option<String>,
+    pub media_path: Option<PathBuf>,
     /// Playlist of files opened together (consecutive playback, FR-6).
-    playlist: Vec<PathBuf>,
-    playlist_index: usize,
-    speed: f64,
-    volume: f32,
-    fullscreen: bool,
+    pub playlist: Vec<PathBuf>,
+    pub playlist_index: usize,
+    pub speed: f64,
+    pub volume: f32,
+    pub fullscreen: bool,
+
+    // Subtitles (FR-2/FR-3)
+    pub subs: Option<SubtitleDocument>,
+    pub sub_path: Option<PathBuf>,
+    pub subs_visible: bool,
+    /// Positive = subtitles appear later (ms; ASSUMPTIONS #12).
+    pub offset_ms: i64,
+    pub show_cue_editor: bool,
+
+    // Project + settings
+    pub project: Option<Project>,
+    pub settings: Settings,
+    pub show_settings: bool,
+
+    // Generation (FR-4)
+    pub gen: GenWorker,
+    pub gen_progress: Option<GenProgress>,
+    pub gen_queue: Vec<(String, String)>, // (job id, name)
+    pub gen_note: Option<String>,         // last run result / fallback mode
+    pub gen_error: Option<String>,
+
+    // Housekeeping
+    last_autosave: Instant,
 }
 
 impl MyVideoApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        // Dark UI for long editing sessions (FR-6).
         cc.egui_ctx.set_theme(egui::Theme::Dark);
-        Self {
+        let project_root = workspace_root();
+        let settings = Settings::load();
+        MyVideoApp {
             player: None,
             texture: None,
             error: None,
+            media_path: None,
             playlist: Vec::new(),
             playlist_index: 0,
             speed: 1.0,
             volume: 0.9,
             fullscreen: false,
+            subs: None,
+            sub_path: None,
+            subs_visible: true,
+            offset_ms: 0,
+            show_cue_editor: false,
+            project: None,
+            settings,
+            show_settings: false,
+            gen: GenWorker::start(project_root),
+            gen_progress: None,
+            gen_queue: Vec::new(),
+            gen_note: None,
+            gen_error: None,
+            last_autosave: Instant::now(),
         }
     }
 
-    fn open_file(&mut self, path: PathBuf) {
+    // ── Opening media ─────────────────────────────────────────────────────
+
+    pub fn open_file(&mut self, path: PathBuf) {
         tracing::info!("opening {}", path.display());
+        // Persist the previous media's state before switching.
+        self.save_project_now();
+
         match open_player(path.clone()) {
             Ok(player) => {
                 player.set_volume(self.volume);
                 self.error = None;
                 self.texture = None;
                 self.player = Some(player);
+                self.media_path = Some(path.clone());
+                self.settings.push_recent(&path);
+                let _ = self.settings.save();
+
+                // Project file: offset, position, speaker names, subtitle path.
+                let project = Project::load(&path).unwrap_or_else(|| Project::for_media(&path));
+                self.offset_ms = project.subtitle_offset_ms;
+                self.subs_visible = project.subtitles_visible;
+
+                // Subtitle source: project-referenced file first, else a
+                // same-named file next to the video (FR-2).
+                let mut candidates: Vec<PathBuf> = project
+                    .subtitle_path
+                    .iter()
+                    .filter(|p| p.is_file())
+                    .cloned()
+                    .collect();
+                if candidates.is_empty() {
+                    candidates = same_named_subtitle(&path);
+                }
+
+                self.subs = None;
+                self.sub_path = None;
+                if let Some(sub_path) = candidates.into_iter().next() {
+                    self.load_subtitles(&sub_path);
+                }
+                self.project = Some(project);
+
+                // Resume last position (FR-1).
+                let resume_at = self
+                    .project
+                    .as_ref()
+                    .map(|p| p.last_position)
+                    .unwrap_or(0.0);
+                if resume_at > 1.0 {
+                    if let Some(p) = &mut self.player {
+                        p.seek(resume_at);
+                        p.pause();
+                    }
+                }
             }
             Err(e) => {
                 tracing::error!("open failed: {e:#}");
@@ -53,29 +152,196 @@ impl MyVideoApp {
         }
     }
 
-    fn handle_dropped_files(&mut self, ctx: &egui::Context) {
-        let dropped: Vec<PathBuf> = ctx.input(|i| {
-            i.raw
-                .dropped_files
-                .iter()
-                .map(|f| f.path().to_path_buf())
-                .filter(|p| {
-                    p.extension()
-                        .and_then(|e| e.to_str())
-                        .map(|e| MEDIA_EXTS.contains(&e.to_ascii_lowercase().as_str()))
-                        .unwrap_or(false)
-                })
-                .collect()
-        });
-        if let Some(first) = dropped.first().cloned() {
-            self.playlist = dropped;
-            self.playlist_index = 0;
-            self.open_file(first);
+    pub fn load_subtitles(&mut self, path: &std::path::Path) {
+        match subtitle::load(path) {
+            Ok(mut doc) => {
+                // Re-apply project speaker names (AC-5 persistence).
+                if let Some(project) = &self.project {
+                    let renames: Vec<(String, String)> = project
+                        .speaker_names
+                        .iter()
+                        .map(|(id, name)| (id.clone(), name.clone()))
+                        .collect();
+                    for (id, name) in renames {
+                        doc.rename_speaker(&id, &name);
+                    }
+                }
+                if let Some(project) = &mut self.project {
+                    project.subtitle_path = Some(path.to_path_buf());
+                }
+                self.sub_path = Some(path.to_path_buf());
+                self.subs = Some(doc);
+                self.error = None;
+                tracing::info!("loaded subtitles from {}", path.display());
+            }
+            Err(e) => {
+                self.error = Some(format!(
+                    "Could not load subtitles {}\n\n{e:#}",
+                    path.display()
+                ));
+            }
         }
     }
 
-    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        // Skip global shortcuts while a text field has focus.
+    // ── Project persistence ──────────────────────────────────────────────
+
+    pub fn save_project_now(&mut self) {
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        project.subtitle_offset_ms = self.offset_ms;
+        project.subtitles_visible = self.subs_visible;
+        if let Some(player) = &self.player {
+            project.last_position = player.position();
+        }
+        // Sync speaker names from the current document.
+        if let Some(doc) = &self.subs {
+            project.speaker_names.clear();
+            for sp in &doc.speakers {
+                project.speaker_names.insert(sp.id.clone(), sp.name.clone());
+            }
+        }
+        if let Err(e) = project.save() {
+            tracing::warn!("project save failed: {e:#}");
+        }
+    }
+
+    fn autosave_tick(&mut self) {
+        if self.last_autosave.elapsed().as_secs() >= 5 {
+            self.save_project_now();
+            self.last_autosave = Instant::now();
+        }
+    }
+
+    // ── Subtitle helpers ─────────────────────────────────────────────────
+
+    /// Cues active at the current playback position with the offset applied.
+    pub fn active_cues(&self) -> Vec<subtitle::Cue> {
+        let Some(doc) = &self.subs else {
+            return Vec::new();
+        };
+        let Some(player) = &self.player else {
+            return Vec::new();
+        };
+        let t = player.position() - self.offset_ms as f64 / 1000.0;
+        subtitle::active_at(&doc.cues, t)
+            .into_iter()
+            .cloned()
+            .collect()
+    }
+
+    pub fn nudge_offset(&mut self, delta_ms: i64) {
+        self.offset_ms += delta_ms;
+        tracing::debug!("subtitle offset now {} ms", self.offset_ms);
+    }
+
+    // ── Generation (FR-4) ────────────────────────────────────────────────
+
+    pub fn start_generation(&mut self, media: PathBuf) {
+        let settings = GenSettings {
+            model: self.settings.model.clone(),
+            language: if self.settings.language.is_empty() {
+                None
+            } else {
+                Some(self.settings.language.clone())
+            },
+            hf_token: if self.settings.hf_token.is_empty() {
+                None
+            } else {
+                Some(self.settings.hf_token.clone())
+            },
+            diarize: self.settings.diarize,
+        };
+        self.gen_error = None;
+        self.gen_note = None;
+        self.gen.queue(media, settings);
+    }
+
+    /// Drain worker events once per frame.
+    pub fn pump_generation(&mut self) {
+        for ev in self.gen.poll() {
+            match ev {
+                GenEvent::Queued(info) => {
+                    self.gen_queue.push((info.id, info.name));
+                }
+                GenEvent::Started(info) => {
+                    self.gen_progress = Some(GenProgress {
+                        job: info.id,
+                        name: info.name,
+                        stage: "starting".into(),
+                        percent: 0,
+                        message: String::new(),
+                    });
+                }
+                GenEvent::Progress {
+                    job,
+                    stage,
+                    percent,
+                    message,
+                } => {
+                    let name = self
+                        .gen_progress
+                        .as_ref()
+                        .map(|p| p.name.clone())
+                        .unwrap_or_default();
+                    self.gen_progress = Some(GenProgress {
+                        job,
+                        name,
+                        stage: format!("{stage:?}").to_lowercase(),
+                        percent,
+                        message,
+                    });
+                }
+                GenEvent::Finished {
+                    job,
+                    media_path,
+                    doc,
+                    speaker_mode,
+                    language,
+                } => {
+                    self.gen_progress = None;
+                    self.gen_queue.retain(|(id, _)| id != &job);
+                    self.gen_note = Some(match language {
+                        Some(lang) => format!("Done ({lang}) — {speaker_mode}"),
+                        None => format!("Done — {speaker_mode}"),
+                    });
+                    // Attach to the media if it is the open one.
+                    if self.media_path.as_deref() == Some(media_path.as_path()) {
+                        self.subs = Some(doc);
+                        self.sub_path = None; // unsaved document
+                        self.show_cue_editor = true;
+                        self.save_project_now();
+                    } else {
+                        // Generated for a queued file: auto-export SRT next to it.
+                        let base = media_path.with_extension("");
+                        let out = PathBuf::from(format!("{}.srt", base.display()));
+                        if let Err(e) = subtitle::save_to_file(
+                            &doc,
+                            subtitle::SubtitleFormat::Srt,
+                            &self.settings.prefix_pattern,
+                            &out,
+                        ) {
+                            tracing::warn!("auto-export failed for {}: {e:#}", out.display());
+                        }
+                    }
+                }
+                GenEvent::Failed { job, message } => {
+                    self.gen_progress = None;
+                    self.gen_queue.retain(|(id, _)| id != &job);
+                    self.gen_error = Some(message);
+                }
+                GenEvent::Cancelled(info) => {
+                    self.gen_progress = None;
+                    self.gen_queue.retain(|(id, _)| id != &info.id);
+                    self.gen_note = Some("Cancelled".into());
+                }
+            }
+        }
+    }
+
+    // ── Shortcuts (FR-6) ─────────────────────────────────────────────────
+
+    pub fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
@@ -100,6 +366,13 @@ impl MyVideoApp {
                 }
                 egui::Key::ArrowLeft => self.nudge(-5.0),
                 egui::Key::ArrowRight => self.nudge(5.0),
+                egui::Key::J => self.nudge(-10.0),
+                egui::Key::L => self.nudge(10.0),
+                egui::Key::K => {
+                    if let Some(p) = &self.player {
+                        p.toggle_play();
+                    }
+                }
                 egui::Key::ArrowDown => {
                     if let Some(p) = &self.player {
                         p.set_volume((p.volume() - 0.05).max(0.0));
@@ -114,12 +387,16 @@ impl MyVideoApp {
                 }
                 egui::Key::F => self.toggle_fullscreen(ctx),
                 egui::Key::Escape if self.fullscreen => self.toggle_fullscreen(ctx),
+                egui::Key::S => self.nudge_offset(-50),
+                egui::Key::D => self.nudge_offset(50),
+                egui::Key::C => self.subs_visible = !self.subs_visible,
+                egui::Key::E => self.show_cue_editor = !self.show_cue_editor,
                 _ => {}
             }
         }
     }
 
-    fn toggle_fullscreen(&mut self, ctx: &egui::Context) {
+    pub fn toggle_fullscreen(&mut self, ctx: &egui::Context) {
         self.fullscreen = !self.fullscreen;
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
     }
@@ -131,7 +408,7 @@ impl MyVideoApp {
     }
 
     /// Advance to the next playlist entry (auto-advance at EOF or manual).
-    fn play_next(&mut self) {
+    pub fn play_next(&mut self) {
         if self.playlist_index + 1 < self.playlist.len() {
             self.playlist_index += 1;
             let next = self.playlist[self.playlist_index].clone();
@@ -139,175 +416,10 @@ impl MyVideoApp {
         }
     }
 
-    fn show_controls(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        egui::Panel::bottom("controls").show(ui, |ui| {
-            ui.add_space(4.0);
-            let pos = self.player.as_ref().map(|p| p.position()).unwrap_or(0.0);
-            let dur = self.player.as_ref().map(|p| p.duration()).unwrap_or(0.0);
-
-            ui.horizontal(|ui| {
-                if ui.button("Open…").clicked() {
-                    if let Some(path) = rfd::FileDialog::new()
-                        .add_filter("Media", MEDIA_EXTS)
-                        .pick_file()
-                    {
-                        self.playlist = vec![path.clone()];
-                        self.playlist_index = 0;
-                        self.open_file(path);
-                    }
-                }
-                let has_next = self.playlist_index + 1 < self.playlist.len();
-                if ui
-                    .add_enabled(
-                        self.playlist.len() > 1 && has_next,
-                        egui::Button::new("Next ▶▶"),
-                    )
-                    .clicked()
-                {
-                    self.play_next();
-                }
-
-                let (label, enabled) = match self.player.as_ref().map(|p| p.state()) {
-                    Some(PlayState::Playing) => ("⏸", true),
-                    Some(PlayState::Paused) | Some(PlayState::Eof) => ("▶", true),
-                    None => ("▶", false),
-                };
-                if ui
-                    .add_enabled(
-                        enabled,
-                        egui::Button::new(label).min_size(egui::vec2(34.0, 0.0)),
-                    )
-                    .clicked()
-                {
-                    if let Some(p) = &self.player {
-                        p.toggle_play();
-                    }
-                }
-
-                // Seek bar: scrub locally, seek the player only on release
-                // (a live seek would respawn ffmpeg on every drag tick).
-                let mut pos_display = pos;
-                let response = ui.add_enabled(
-                    dur > 0.0,
-                    egui::Slider::new(&mut pos_display, 0.0..=dur.max(0.001)).show_value(false),
-                );
-                let pointer_down = ui.input(|i| i.pointer.primary_down());
-                if response.drag_stopped() || (response.changed() && !pointer_down) {
-                    if let Some(p) = &mut self.player {
-                        p.seek(pos_display);
-                    }
-                }
-                ui.label(format!("{} / {}", fmt_time(pos), fmt_time(dur)));
-
-                // Speed selector (FR-1: 0.25–4×).
-                let speeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0];
-                egui::ComboBox::from_id_salt("speed")
-                    .selected_text(format!("{:.2}×", self.speed))
-                    .width(74.0)
-                    .show_ui(ui, |ui| {
-                        for s in speeds {
-                            if ui
-                                .selectable_label((s - self.speed).abs() < 1e-9, format!("{s:.2}×"))
-                                .clicked()
-                            {
-                                self.speed = s;
-                                if let Some(p) = &mut self.player {
-                                    p.set_speed(s);
-                                }
-                            }
-                        }
-                    });
-
-                // Volume + mute.
-                let muted = self.player.as_ref().is_some_and(|p| p.is_muted());
-                if ui.button(if muted { "🔇" } else { "🔊" }).clicked() {
-                    if let Some(p) = &self.player {
-                        p.toggle_mute();
-                    }
-                }
-                let mut vol = self.volume;
-                if ui
-                    .add_enabled(
-                        self.player.is_some(),
-                        egui::Slider::new(&mut vol, 0.0..=1.0).show_value(false),
-                    )
-                    .changed()
-                {
-                    if let Some(p) = &self.player {
-                        p.set_volume(vol);
-                    }
-                    self.volume = vol;
-                }
-
-                if ui.button("⛶").clicked() {
-                    self.toggle_fullscreen(ctx);
-                }
-            });
-            ui.add_space(4.0);
-        });
-    }
-
-    fn show_video(&mut self, ui: &mut egui::Ui) {
-        egui::CentralPanel::no_frame()
-            .frame(egui::Frame::NONE.fill(egui::Color32::BLACK))
-            .show(ui, |ui| {
-                // Take the newest frame and upload it to the texture.
-                if let Some(player) = &mut self.player {
-                    if let Some(frame) = player.next_frame() {
-                        let image = egui::ColorImage::from_rgba_unmultiplied(
-                            [frame.w as usize, frame.h as usize],
-                            &frame.rgba,
-                        );
-                        let frame_size = egui::vec2(frame.w as f32, frame.h as f32);
-                        let fits = self
-                            .texture
-                            .as_ref()
-                            .is_some_and(|t| t.size_vec2() == frame_size);
-                        if fits {
-                            let mut tex = self.texture.clone().expect("fits checked above");
-                            tex.set(image, egui::TextureOptions::LINEAR);
-                        } else {
-                            self.texture = Some(ui.ctx().load_texture(
-                                "video",
-                                image,
-                                egui::TextureOptions::LINEAR,
-                            ));
-                        }
-                    }
-                }
-
-                match (&self.texture, &self.error) {
-                    (Some(tex), _) => {
-                        let avail = ui.available_size();
-                        let tex_size = tex.size_vec2();
-                        let scale = (avail.x / tex_size.x).min(avail.y / tex_size.y);
-                        let size = egui::vec2(tex_size.x * scale, tex_size.y * scale);
-                        ui.centered_and_justified(|ui| {
-                            ui.add(egui::Image::from_texture(tex).fit_to_exact_size(size));
-                        });
-                        // Keep the render loop running during playback.
-                        if self
-                            .player
-                            .as_ref()
-                            .is_some_and(|p| p.state() == PlayState::Playing)
-                        {
-                            ui.ctx().request_repaint();
-                        }
-                    }
-                    (None, Some(err)) => {
-                        ui.centered_and_justified(|ui| {
-                            ui.colored_label(egui::Color32::from_rgb(255, 120, 120), err.clone());
-                        });
-                    }
-                    (None, None) => {
-                        ui.centered_and_justified(|ui| {
-                            ui.heading("Drop a video or audio file here\nor click Open…");
-                        });
-                        ui.ctx()
-                            .request_repaint_after(std::time::Duration::from_millis(250));
-                    }
-                }
-            });
+    pub fn eof(&self) -> bool {
+        self.player
+            .as_ref()
+            .is_some_and(|p| p.state() == PlayState::Eof)
     }
 }
 
@@ -319,7 +431,36 @@ fn open_player(path: PathBuf) -> anyhow::Result<Player> {
     Player::open(path, info)
 }
 
-fn fmt_time(secs: f64) -> String {
+/// Find a same-named subtitle file next to the media (FR-2).
+fn same_named_subtitle(media: &std::path::Path) -> Vec<PathBuf> {
+    let base = media.with_extension("");
+    SUBTITLE_EXTS
+        .iter()
+        .filter_map(|ext| {
+            let p = PathBuf::from(format!("{}.{}", base.display(), ext));
+            p.is_file().then_some(p)
+        })
+        .collect()
+}
+
+/// Locate the workspace root (where `sidecar/` lives) — dev runs use the
+/// CARGO_MANIFEST_DIR parent; installed bundles fall back to the exe dir.
+fn workspace_root() -> PathBuf {
+    if let Some(dir) = std::env::var_os("MYVIDEO_PROJECT_ROOT") {
+        return PathBuf::from(dir);
+    }
+    if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
+        if let Some(parent) = PathBuf::from(manifest).parent() {
+            return parent.to_path_buf();
+        }
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub fn fmt_time(secs: f64) -> String {
     let secs = secs.max(0.0);
     let h = (secs / 3600.0) as u64;
     let m = ((secs % 3600.0) / 60.0) as u64;
@@ -334,20 +475,21 @@ fn fmt_time(secs: f64) -> String {
 impl eframe::App for MyVideoApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        self.handle_dropped_files(&ctx);
+        crate::ui::handle_dropped_files(self, &ctx);
         self.handle_shortcuts(&ctx);
+        self.pump_generation();
+        self.autosave_tick();
 
-        // Auto-advance the playlist at EOF.
-        if self
-            .player
-            .as_ref()
-            .is_some_and(|p| p.state() == PlayState::Eof)
-            && self.playlist_index + 1 < self.playlist.len()
-        {
+        if self.eof() && self.playlist_index + 1 < self.playlist.len() {
             self.play_next();
         }
 
-        self.show_controls(ui, &ctx);
-        self.show_video(ui);
+        crate::ui::layout(self, ui, &ctx);
+    }
+}
+
+impl Drop for MyVideoApp {
+    fn drop(&mut self) {
+        self.save_project_now();
     }
 }

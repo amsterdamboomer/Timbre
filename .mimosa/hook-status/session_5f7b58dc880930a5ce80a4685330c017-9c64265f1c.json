@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-10-25T16:25:18.852Z",
+  "sessionId": "session_5f7b58dc880930a5ce80a4685330c017",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": "crates/myvideo-app/src/app.rs",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 5,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}
