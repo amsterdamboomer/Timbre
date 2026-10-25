@@ -1,0 +1,207 @@
+//! Core subtitle data model (mission §5: versioned, serde).
+
+use crate::palette;
+use serde::{Deserialize, Serialize};
+
+/// One subtitle cue. `speaker_name` is denormalized from the registry so the
+/// mission-specified JSON shape `{start, end, text, speaker_id, speaker_name,
+/// confidence}` is emitted directly; renames resync it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Cue {
+    /// Start time in seconds.
+    pub start: f64,
+    /// End time in seconds.
+    pub end: f64,
+    /// Cue text without speaker prefix, plain (no markup).
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaker_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaker_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f64>,
+}
+
+impl Cue {
+    pub fn new(start: f64, end: f64, text: impl Into<String>) -> Self {
+        Cue {
+            start,
+            end,
+            text: text.into(),
+            speaker_id: None,
+            speaker_name: None,
+            confidence: None,
+        }
+    }
+}
+
+/// A named speaker with a stable color.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Speaker {
+    /// Stable identifier (e.g. `spk_0`, pyannote `SPEAKER_00`, or a slug of
+    /// the imported name).
+    pub id: String,
+    /// Display name (default `Speaker N`); renamed by the user (AC-5).
+    pub name: String,
+    /// RGB color; palette-assigned, overridable from ASS styles (FR-3).
+    pub color: [u8; 3],
+}
+
+/// A full subtitle document: cues + speaker registry + optional
+/// ASS-imported style colors (speaker name → color).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SubtitleDocument {
+    /// Schema version of this document (starts at 1).
+    pub version: u32,
+    pub cues: Vec<Cue>,
+    #[serde(default)]
+    pub speakers: Vec<Speaker>,
+    /// Colors imported from ASS styles (win over the palette).
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub ass_style_colors: std::collections::HashMap<String, [u8; 3]>,
+}
+
+impl SubtitleDocument {
+    pub fn new() -> Self {
+        Self {
+            version: 1,
+            ..Default::default()
+        }
+    }
+
+    /// Ensure a speaker exists (by id) with a palette color; returns its id.
+    pub fn ensure_speaker(&mut self, id: &str, fallback_name: &str) -> String {
+        if let Some(existing) = self.speakers.iter().find(|s| s.id == id) {
+            return existing.id.clone();
+        }
+        let color = palette::speaker_color(self.speakers.len());
+        self.speakers.push(Speaker {
+            id: id.to_string(),
+            name: fallback_name.to_string(),
+            color,
+        });
+        id.to_string()
+    }
+
+    /// Next generic speaker ("Speaker N", N = 1-based).
+    pub fn add_generic_speaker(&mut self) -> String {
+        let n = self.speakers.len() + 1;
+        let id = format!("spk_{n}");
+        let color = palette::speaker_color(self.speakers.len());
+        self.speakers.push(Speaker {
+            id: id.clone(),
+            name: format!("Speaker {n}"),
+            color,
+        });
+        id
+    }
+
+    /// Rename a speaker and resync every cue's denormalized name (AC-5).
+    pub fn rename_speaker(&mut self, id: &str, new_name: &str) {
+        let trimmed = new_name.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        if let Some(sp) = self.speakers.iter_mut().find(|s| s.id == id) {
+            sp.name = trimmed.to_string();
+        }
+        let name = trimmed.to_string();
+        for cue in &mut self.cues {
+            if cue.speaker_id.as_deref() == Some(id) {
+                cue.speaker_name = Some(name.clone());
+            }
+        }
+    }
+
+    /// Rebuild the registry from cue speaker metadata (used after parsing).
+    /// Speakers are registered in first-appearance order so palette colors
+    /// stay stable; unknown names get generic labels.
+    pub fn rebuild_registry_from_cues(&mut self) {
+        let mut seen: Vec<(String, String)> = Vec::new();
+        for cue in &self.cues {
+            if let (Some(id), Some(name)) = (&cue.speaker_id, &cue.speaker_name) {
+                if !seen.iter().any(|(sid, _)| sid == id) {
+                    seen.push((id.clone(), name.clone()));
+                }
+            }
+        }
+        let mut speakers = Vec::new();
+        for (i, (id, name)) in seen.iter().enumerate() {
+            let color = self
+                .ass_style_colors
+                .get(name)
+                .copied()
+                .unwrap_or_else(|| palette::speaker_color(i));
+            speakers.push(Speaker {
+                id: id.clone(),
+                name: name.clone(),
+                color,
+            });
+        }
+        self.speakers = speakers;
+    }
+
+    /// Effective color for a cue's speaker (ASS style wins, FR-3).
+    pub fn cue_color(&self, cue: &Cue) -> [u8; 3] {
+        if let Some(id) = &cue.speaker_id {
+            if let Some(sp) = self.speakers.iter().find(|s| s.id == *id) {
+                if let Some(name) = &cue.speaker_name {
+                    if let Some(ass) = self.ass_style_colors.get(name) {
+                        return *ass;
+                    }
+                }
+                return sp.color;
+            }
+        }
+        palette::speaker_color(0)
+    }
+
+    /// Speaker display name for a cue (from the cue itself or the registry).
+    pub fn cue_speaker_name<'a>(&'a self, cue: &'a Cue) -> Option<&'a str> {
+        if let Some(name) = cue.speaker_name.as_deref() {
+            return Some(name);
+        }
+        let id = cue.speaker_id.as_deref()?;
+        let speaker = self.speakers.iter().find(|s| s.id == id)?;
+        Some(speaker.name.as_str())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rename_updates_all_cues() {
+        let mut doc = SubtitleDocument::new();
+        let id = doc.add_generic_speaker();
+        for i in 0..3 {
+            let mut cue = Cue::new(i as f64, i as f64 + 1.0, "hi");
+            cue.speaker_id = Some(id.clone());
+            cue.speaker_name = Some("Speaker 1".into());
+            doc.cues.push(cue);
+        }
+        doc.rename_speaker(&id, "Patrick");
+        assert!(doc
+            .cues
+            .iter()
+            .all(|c| c.speaker_name.as_deref() == Some("Patrick")));
+        assert_eq!(doc.speakers[0].name, "Patrick");
+    }
+
+    #[test]
+    fn json_shape_matches_mission_spec() {
+        let cue = Cue {
+            start: 1.0,
+            end: 2.5,
+            text: "Hello".into(),
+            speaker_id: Some("spk_1".into()),
+            speaker_name: Some("Jan".into()),
+            confidence: Some(0.9),
+        };
+        let json = serde_json::to_value(&cue).unwrap();
+        assert_eq!(json["speaker_id"], "spk_1");
+        assert_eq!(json["speaker_name"], "Jan");
+        assert_eq!(json["confidence"], 0.9);
+    }
+}
