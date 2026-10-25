@@ -1,0 +1,135 @@
+//! Locate ffmpeg/ffprobe binaries.
+//!
+//! Discovery order: explicit override (`set_ffmpeg`), then `PATH`, then the
+//! common Homebrew locations on macOS. On macOS the app is not bundled with
+//! ffmpeg (ADR-001); the user installs it via Homebrew.
+//!
+//! Process spawning in this workspace always uses a **literal** program name
+//! (`Command::new("ffmpeg")`) plus [`augmented_path`] on the command's own
+//! environment — never a dynamically resolved executable path.
+
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+static FFMPEG: Mutex<Option<PathBuf>> = Mutex::new(None);
+static FFPROBE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+#[derive(Debug, thiserror::Error)]
+#[error("could not find {name} — install it with Homebrew: brew install {name}")]
+pub struct LocateError {
+    pub name: &'static str,
+}
+
+/// Look up an executable on `PATH` (no Homebrew fallback).
+pub fn which(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path) {
+        let candidate = dir.join(name);
+        if is_executable(&candidate) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn is_executable(path: &std::path::Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    meta.is_file() && (meta.permissions().mode() & 0o111 != 0)
+}
+
+fn homebrew_bin_dirs() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(home) = std::env::var("HOME") {
+        out.push(PathBuf::from(format!("{home}/opt/homebrew/bin")));
+        out.push(PathBuf::from(format!("{home}/usr/local/bin")));
+        // Absolute fallbacks for Intel/Homebrew-default layouts.
+        out.push(PathBuf::from("/opt/homebrew/bin"));
+        out.push(PathBuf::from("/usr/local/bin"));
+    }
+    out
+}
+
+/// A `PATH` value for child processes that includes the Homebrew bin dirs,
+/// so `Command::new("ffmpeg")` (literal name) resolves correctly.
+pub fn augmented_path() -> std::ffi::OsString {
+    let mut dirs: Vec<PathBuf> = homebrew_bin_dirs();
+    if let Some(current) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&current));
+    }
+    // De-duplicate while keeping order.
+    let mut seen = std::collections::HashSet::new();
+    let dirs: Vec<PathBuf> = dirs
+        .into_iter()
+        .filter(|d| seen.insert(d.clone()))
+        .collect();
+    std::env::join_paths(dirs).expect("valid PATH components")
+}
+
+/// Resolve the ffmpeg binary, or an error telling the user how to fix it.
+pub fn ffmpeg() -> Result<PathBuf, LocateError> {
+    resolve("ffmpeg", &FFMPEG)
+}
+
+/// Resolve the ffprobe binary, or an error telling the user how to fix it.
+pub fn ffprobe() -> Result<PathBuf, LocateError> {
+    resolve("ffprobe", &FFPROBE)
+}
+
+/// Fail with a readable message when ffmpeg cannot be found. Call before
+/// starting any ffmpeg child so the error surfaces as a normal anyhow error.
+pub fn require_ffmpeg() -> Result<(), anyhow::Error> {
+    ffmpeg().map(|_| ()).map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+/// Same for ffprobe.
+pub fn require_ffprobe() -> Result<(), anyhow::Error> {
+    ffprobe().map(|_| ()).map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+/// Override the ffmpeg binary path (used by tests and power users).
+pub fn set_ffmpeg(path: PathBuf) {
+    *FFMPEG.lock().expect("ffmpeg lock") = Some(path);
+}
+
+/// Override the ffprobe binary path.
+pub fn set_ffprobe(path: PathBuf) {
+    *FFPROBE.lock().expect("ffprobe lock") = Some(path);
+}
+
+fn resolve(name: &'static str, cache: &Mutex<Option<PathBuf>>) -> Result<PathBuf, LocateError> {
+    if let Some(p) = cache.lock().expect("lock").clone() {
+        return Ok(p);
+    }
+    if let Some(p) = which(name) {
+        return Ok(p);
+    }
+    for dir in homebrew_bin_dirs() {
+        let candidate = dir.join(name);
+        if is_executable(&candidate) {
+            return Ok(candidate);
+        }
+    }
+    Err(LocateError { name })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn augmented_path_contains_current_path() {
+        let aug = augmented_path();
+        let aug_dirs: Vec<std::path::PathBuf> = std::env::split_paths(&aug).collect();
+        for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
+            assert!(
+                aug_dirs.contains(&dir),
+                "augmented PATH lost directory {}",
+                dir.display()
+            );
+        }
+    }
+}
