@@ -3,13 +3,8 @@
 //! Binary entry point: sets up structured logging (console + rotating file),
 //! then hands over to the egui app shell.
 
-mod app;
-mod gen;
-mod project;
-mod settings;
-mod ui;
-
 use anyhow::{Context, Result};
+use myvideo_app::app::MyVideoApp;
 
 fn main() -> Result<()> {
     init_logging().context("could not initialize logging")?;
@@ -25,7 +20,7 @@ fn main() -> Result<()> {
     eframe::run_native(
         "MyVideo",
         options,
-        Box::new(|cc| Ok(Box::new(app::MyVideoApp::new(cc)))),
+        Box::new(|cc| Ok(Box::new(MyVideoApp::new(cc)))),
     )
     .map_err(|e| anyhow::anyhow!("egui runtime error: {e}"))
 }

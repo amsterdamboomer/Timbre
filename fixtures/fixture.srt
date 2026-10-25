@@ -1,0 +1,104 @@
+1
+00:00:00,000 --> 00:00:03,886
+[Jan]: Welcome back to the show.
+
+2
+00:00:05,086 --> 00:00:08,972
+[Marie]: Thank you for having me.
+
+3
+00:00:10,172 --> 00:00:14,058
+[Jan]: That sounds interesting. Where did you start?
+
+4
+00:00:15,258 --> 00:00:19,144
+[Marie]: I began with the living room.
+
+5
+00:00:20,344 --> 00:00:24,230
+[Jan]: A script? So you did not use an off the shelf hub?
+
+6
+00:00:25,430 --> 00:00:29,316
+[Marie]: Exactly. I wanted to understand what happens under the hood.
+
+7
+00:00:30,516 --> 00:00:34,401
+[Jan]: And what did you learn from that first lamp?
+
+8
+00:00:35,601 --> 00:00:39,487
+[Marie]: That latency matters.
+
+9
+00:00:40,687 --> 00:00:44,573
+[Jan]: Good point. Slow automation is worse than no automation.
+
+10
+00:00:45,773 --> 00:00:49,659
+[Marie]: Right. Every device multiplies the delay.
+
+11
+00:00:50,859 --> 00:00:54,745
+[Jan]: So what is next in your experiment?
+
+12
+00:00:55,945 --> 00:00:59,831
+[Marie]: Voice control, but local only.
+
+13
+00:01:01,031 --> 00:01:04,917
+[Jan]: A private assistant. See you next week.
+
+14
+00:01:06,117 --> 00:01:10,003
+[Marie]: Welcome back for part two.
+
+15
+00:01:11,203 --> 00:01:15,089
+[Jan]: Yes, and this week the microphone finally arrived.
+
+16
+00:01:16,289 --> 00:01:20,175
+[Marie]: How is the accuracy without any cloud service?
+
+17
+00:01:21,375 --> 00:01:25,261
+[Jan]: Surprisingly good. Nine out of ten commands work.
+
+18
+00:01:26,461 --> 00:01:30,347
+[Marie]: What about the tenth one?
+
+19
+00:01:31,547 --> 00:01:35,432
+[Jan]: Usually my own fault. Mumbling, or the radio playing.
+
+20
+00:01:36,632 --> 00:01:40,518
+[Marie]: Background noise is the classic problem.
+
+21
+00:01:41,718 --> 00:01:45,604
+[Jan]: But a good microphone solved most of it.
+
+22
+00:01:46,804 --> 00:01:50,690
+[Marie]: Where did you put it?
+
+23
+00:01:51,890 --> 00:01:55,776
+[Jan]: On the shelf near the door, away from the window.
+
+24
+00:01:56,976 --> 00:02:00,862
+[Marie]: Simple and effective. Any final advice?
+
+25
+00:02:02,062 --> 00:02:05,948
+[Jan]: Start small, measure everything, keep your data at home.
+
+26
+00:02:07,148 --> 00:02:11,034
+[Marie]: Words to live by. Thanks again, and until next week.
+
