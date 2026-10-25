@@ -6,6 +6,11 @@ use eframe::egui;
 use player_core::PlayState;
 use std::path::PathBuf;
 
+/// Test-only: rect + enabled-state of the 📝 Cues button in the last frame.
+#[cfg(test)]
+pub(crate) static DIAG_CUES_BUTTON: std::sync::Mutex<Option<(egui::Rect, bool)>> =
+    std::sync::Mutex::new(None);
+
 pub fn layout(app: &mut MyVideoApp, ui: &mut egui::Ui, ctx: &egui::Context) {
     egui::Panel::bottom("controls").show(ui, |ui| {
         controls(app, ui, ctx);
@@ -203,7 +208,14 @@ fn controls(app: &mut MyVideoApp, ui: &mut egui::Ui, ctx: &egui::Context) {
         if ui.button("⚙ Settings").clicked() {
             app.show_settings = true;
         }
-        if has_subs && ui.button("📝 Cues (E)").clicked() {
+        // Always visible (discoverability): grayed out until subtitles are
+        // loaded — the E shortcut still opens the (empty) editor.
+        let cues_resp = ui.add_enabled(has_subs, egui::Button::new("📝 Cues (E)"));
+        #[cfg(test)]
+        {
+            *DIAG_CUES_BUTTON.lock().unwrap() = Some((cues_resp.rect, has_subs));
+        }
+        if cues_resp.clicked() {
             app.show_cue_editor = !app.show_cue_editor;
         }
         if ui.button("⛶").clicked() {
@@ -496,7 +508,11 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
 
     // Cue list.
     let Some(doc) = &app.subs else {
-        ui.label("No subtitles loaded.");
+        ui.label("No subtitles loaded yet.");
+        ui.small(
+            "Drop a subtitle file (srt/vtt/ass), use “Load subs…”, or \
+             ✨ Generate subtitles — speakers can be renamed here afterwards.",
+        );
         return;
     };
     let pattern = app.settings.prefix_pattern.clone();
@@ -626,5 +642,128 @@ fn icon_ok(is_error: &Option<String>) -> &'static str {
         "⚠"
     } else {
         "ℹ"
+    }
+}
+
+// ── Headless UI diagnostics (temporary) ───────────────────────────────────
+// ── Headless UI regression tests (egui Context driven directly) ───────────
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+    use crate::app::MyVideoApp;
+
+    fn frame(app: &mut MyVideoApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::pos2(0.0, 0.0),
+                egui::vec2(1024.0, 640.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let ctx2 = ctx.clone();
+        let out = ctx.run_ui(raw, |ui| {
+            app.handle_shortcuts(&ctx2);
+            layout(app, ui, &ctx2);
+        });
+        out.drop_without_applying_deltas();
+    }
+
+    fn key(k: egui::Key) -> egui::Event {
+        egui::Event::Key {
+            key: k,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        }
+    }
+
+    fn click(pos: egui::Pos2) -> Vec<egui::Event> {
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: Default::default(),
+            },
+        ]
+    }
+
+    fn release(pos: egui::Pos2) -> Vec<egui::Event> {
+        vec![egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: false,
+            modifiers: Default::default(),
+        }]
+    }
+
+    fn app_with_subs() -> MyVideoApp {
+        let ctx = egui::Context::default();
+        let mut app = MyVideoApp::for_tests(&ctx);
+        let mut doc = subtitle::SubtitleDocument::new();
+        let sid = doc.ensure_speaker("spk_1", "Jan");
+        let mut cue = subtitle::Cue::new(0.0, 5.0, "hallo wereld");
+        cue.speaker_id = Some(sid);
+        cue.speaker_name = Some("Jan".into());
+        doc.cues.push(cue);
+        app.subs = Some(doc);
+        app
+    }
+
+    fn cues_button() -> Option<(egui::Rect, bool)> {
+        *DIAG_CUES_BUTTON.lock().unwrap()
+    }
+
+    /// The 📝 Cues button is always visible, grayed out without subtitles,
+    /// and a real click opens the editor (regression: the button used to be
+    /// hidden entirely when no subtitles were loaded).
+    #[test]
+    fn cues_button_gray_without_subs_click_opens_editor() {
+        let ctx = egui::Context::default();
+
+        // With subs: enabled, click opens the editor.
+        let mut app = app_with_subs();
+        for _ in 0..3 {
+            frame(&mut app, &ctx, vec![]);
+        }
+        let (rect, enabled) = cues_button().expect("button rendered with subs");
+        assert!(enabled, "button enabled with subs");
+        let pos = rect.center();
+        frame(&mut app, &ctx, click(pos));
+        frame(&mut app, &ctx, release(pos));
+        assert!(app.show_cue_editor, "click opens the cue editor");
+
+        // Without subs: still visible, but disabled — a click does nothing.
+        DIAG_CUES_BUTTON.lock().unwrap().take();
+        let mut bare = MyVideoApp::for_tests(&ctx);
+        for _ in 0..3 {
+            frame(&mut bare, &ctx, vec![]);
+        }
+        let (rect, enabled) = cues_button().expect("button rendered without subs");
+        assert!(!enabled, "button grayed out without subs");
+        let pos = rect.center();
+        frame(&mut bare, &ctx, click(pos));
+        frame(&mut bare, &ctx, release(pos));
+        assert!(!bare.show_cue_editor, "disabled button ignores clicks");
+    }
+
+    /// The E shortcut opens the (empty) editor even without subtitles.
+    #[test]
+    fn e_opens_editor_with_and_without_subs() {
+        let ctx = egui::Context::default();
+
+        let mut bare = MyVideoApp::for_tests(&ctx);
+        frame(&mut bare, &ctx, vec![key(egui::Key::E)]);
+        assert!(bare.show_cue_editor, "E opens empty editor without subs");
+        frame(&mut bare, &ctx, vec![key(egui::Key::E)]);
+        assert!(!bare.show_cue_editor, "E closes it again");
+
+        let mut app = app_with_subs();
+        frame(&mut app, &ctx, vec![key(egui::Key::E)]);
+        assert!(app.show_cue_editor, "E opens editor with subs");
     }
 }

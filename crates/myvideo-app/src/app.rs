@@ -91,6 +91,39 @@ impl MyVideoApp {
         }
     }
 
+    /// Headless construction for in-crate UI tests (no eframe CreationContext).
+    #[cfg(test)]
+    pub(crate) fn for_tests(ctx: &egui::Context) -> Self {
+        ctx.set_theme(egui::Theme::Dark);
+        let project_root = workspace_root();
+        let settings = Settings::load();
+        MyVideoApp {
+            player: None,
+            texture: None,
+            error: None,
+            media_path: None,
+            playlist: Vec::new(),
+            playlist_index: 0,
+            speed: 1.0,
+            volume: 0.9,
+            fullscreen: false,
+            subs: None,
+            sub_path: None,
+            subs_visible: true,
+            offset_ms: 0,
+            show_cue_editor: false,
+            project: None,
+            settings,
+            show_settings: false,
+            gen: GenWorker::start(project_root),
+            gen_progress: None,
+            gen_queue: Vec::new(),
+            gen_note: None,
+            gen_error: None,
+            last_autosave: Instant::now(),
+        }
+    }
+
     // ── Opening media ─────────────────────────────────────────────────────
 
     pub fn open_file(&mut self, path: PathBuf) {
