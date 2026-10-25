@@ -1,1 +1,10 @@
-sidecar/setup-full.err
+# Build artifacts
+/target/
+/dist/
+
+# Local tool state (Mimosa security hook)
+/.mimosa/hook-state/
+
+# Python sidecar
+sidecar/.venv/
+sidecar/*.err
