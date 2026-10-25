@@ -97,9 +97,91 @@ pub fn thumbnail(input: &Path, at: f64, output: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Peak-amplitude waveform: `buckets` values (0.0–1.0) sampled across the
+/// audio track, computed by ffmpeg's `showwavespic` → raw data. Cheap and
+/// good enough for a scrub-bar preview (FR-6 polish).
+pub fn waveform_peaks(input: &Path, buckets: usize) -> Result<Vec<f32>> {
+    if buckets == 0 {
+        return Ok(Vec::new());
+    }
+    locate::require_ffmpeg()?;
+    // 16-bit mono s16le stream → we downsample in Rust; 8 kHz keeps it small.
+    let out = Command::new("ffmpeg")
+        .env("PATH", locate::augmented_path())
+        .arg("-i")
+        .arg(input)
+        .arg("-vn")
+        .arg("-ac")
+        .arg("1")
+        .arg("-ar")
+        .arg("8000")
+        .arg("-f")
+        .arg("s16le")
+        .arg("-")
+        .output()
+        .with_context(|| format!("could not run ffmpeg for waveform of {}", input.display()))?;
+    if !out.status.success() {
+        anyhow::bail!("waveform extraction failed for {}", input.display());
+    }
+    let samples: Vec<i16> = out
+        .stdout
+        .chunks_exact(2)
+        .map(|c| i16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    if samples.is_empty() {
+        return Ok(vec![0.0; buckets]);
+    }
+    let per = (samples.len() as f64 / buckets as f64).ceil() as usize;
+    let mut peaks = Vec::with_capacity(buckets);
+    for b in 0..buckets {
+        let lo = b * per;
+        let hi = ((b + 1) * per).min(samples.len());
+        let peak = if lo >= hi {
+            0.0
+        } else {
+            samples[lo..hi]
+                .iter()
+                .map(|s| s.unsigned_abs() as f64 / 32_768.0)
+                .fold(0.0_f64, f64::max)
+        };
+        peaks.push(peak as f32);
+    }
+    Ok(peaks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn tiny_media(dir: &std::path::Path) -> std::path::PathBuf {
+        let out = dir.join("tiny.mp4");
+        let status = Command::new("ffmpeg")
+            .env("PATH", locate::augmented_path())
+            .arg("-hide_banner")
+            .arg("-loglevel")
+            .arg("error")
+            .arg("-f")
+            .arg("lavfi")
+            .arg("-i")
+            .arg("testsrc2=duration=1:size=320x180:rate=25")
+            .arg("-f")
+            .arg("lavfi")
+            .arg("-i")
+            .arg("sine=frequency=600:duration=1")
+            .arg("-c:v")
+            .arg("libx264")
+            .arg("-pix_fmt")
+            .arg("yuv420p")
+            .arg("-c:a")
+            .arg("aac")
+            .arg("-shortest")
+            .arg(&out)
+            .arg("-y")
+            .status()
+            .expect("ffmpeg should start");
+        assert!(status.success());
+        out
+    }
 
     #[test]
     fn ffmpeg_is_locatable_on_this_machine() {
@@ -110,5 +192,53 @@ mod tests {
         }
         assert!(ffmpeg().is_ok());
         assert!(ffprobe().is_ok());
+    }
+
+    #[test]
+    fn extract_audio_produces_16k_mono_wav() {
+        if locate::which("ffmpeg").is_none() {
+            eprintln!("skipping: ffmpeg not installed");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let media = tiny_media(dir.path());
+        let wav = dir.path().join("out.wav");
+        extract_audio_16k_mono(&media, &wav).expect("extraction");
+        let info = probe::probe(&wav).expect("probe wav");
+        let audio = info
+            .streams
+            .iter()
+            .find(|s| s.codec_type == "audio")
+            .expect("audio stream");
+        assert_eq!(audio.sample_rate.as_deref(), Some("16000"));
+        assert_eq!(audio.channels, Some(1));
+        assert_eq!(audio.codec_name.as_deref(), Some("pcm_s16le"));
+    }
+
+    #[test]
+    fn waveform_peaks_shape() {
+        if locate::which("ffmpeg").is_none() {
+            eprintln!("skipping: ffmpeg not installed");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let media = tiny_media(dir.path());
+        let peaks = waveform_peaks(&media, 50).expect("waveform");
+        assert_eq!(peaks.len(), 50);
+        assert!(peaks.iter().all(|p| (0.0..=1.0).contains(p)));
+        assert!(peaks.iter().any(|p| *p > 0.1), "sine tone must show peaks");
+    }
+
+    #[test]
+    fn thumbnail_writes_png() {
+        if locate::which("ffmpeg").is_none() {
+            eprintln!("skipping: ffmpeg not installed");
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        let media = tiny_media(dir.path());
+        let png = dir.path().join("thumb.png");
+        thumbnail(&media, 0.5, &png).expect("thumbnail");
+        assert!(png.exists() && png.metadata().map(|m| m.len() > 0).unwrap_or(false));
     }
 }
