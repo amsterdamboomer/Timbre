@@ -1,0 +1,147 @@
+# MyVideo — a video player with speaker-labeled subtitles
+
+A native macOS desktop app (Rust + egui) that plays videos with subtitles in
+which **every cue is prefixed with the speaker's name** — `[Jan]: Welcome
+back to the show.` — colored per speaker. It can also **generate** those
+subtitles automatically from any video/audio file using local speech
+recognition (WhisperX: ASR + speaker diarization), let you rename the
+speakers, and export to SRT/WebVTT/ASS.
+
+Everything runs locally. The only network traffic is the one-time model
+download you trigger yourself by running a transcription.
+
+## Features
+
+- **Playback** (FR-1): mp4/mov/mkv/webm/avi + mp3/wav/m4a; play/pause, scrub,
+  ±5 s / ±10 s (arrows / J,L), speed 0.25×–4×, volume/mute, fullscreen,
+  resume-last-position.
+- **Subtitles** (FR-2): load SRT/WebVTT/ASS via file picker or drag-and-drop;
+  same-named files next to the video auto-load; on/off toggle; millisecond
+  offset (±50 ms nudges on `S`/`D`) persisted per video.
+- **Speaker display** (FR-3): configurable prefix pattern (`{name}: ` or
+  `[{name}]: `), a distinct accessible color per speaker, a color legend over
+  the video; ASS styles override app colors when present.
+- **Generation** (FR-4): one click extracts audio (ffmpeg, QDN-pipeline
+  flags), runs the Python sidecar (WhisperX or faster-whisper), shows live
+  progress with cancel, and opens an editable cue list where speakers are
+  renamed in place. Sequential job queue for multiple files.
+- **Export** (FR-5): SRT/VTT with prefixed text; ASS with one style row per
+  speaker (distinct colors, QDN geometry: 5.5 %-of-height font).
+- **Editor + project state** (AC-5/6): renames and offsets persist to
+  `<video>.myvideo.json` next to the media file.
+
+## Install (prerequisites)
+
+macOS with Homebrew:
+
+```bash
+brew install ffmpeg rust      # rustc/cargo + ffmpeg/ffprobe
+brew install uv               # used by the sidecar setup (Python 3.11 venv)
+```
+
+## Build & run
+
+```bash
+git init'd workspace at: /Users/patrickbomer/Projecten/MyVideo
+cd /Users/patrickbomer/Projecten/MyVideo
+cargo run --release
+```
+
+First launch shows a drop target — drop a video on it or use **Open…**.
+
+Quality gates (kept green in CI-style runs):
+
+```bash
+cargo fmt
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Optional `.app` bundle: `scripts/make_app_bundle.sh` → `dist/MyVideo.app`
+(unsigned; see Troubleshooting).
+
+## Model & Hugging Face setup (speaker diarization)
+
+1. `cd sidecar && ./setup.sh` — creates an isolated venv (Python 3.11 via
+   uv) and installs the pinned stack (whisperx 3.3.1, torch 2.6.0). If the
+   full install fails it falls back to faster-whisper only; the app then
+   labels speakers via its built-in gap heuristic and says so in the run
+   note.
+2. **Diarization needs a Hugging Face token** because pyannote's models are
+   gated: create a read token at <https://huggingface.co/settings/tokens>,
+   accept the model licenses for
+   [`pyannote/speaker-diarization-3.1`](https://huggingface.co/pyannote/speaker-diarization-3.1)
+   (and `pyannote/segmentation-3.0`), then paste the token in
+   **MyVideo → ⚙ Settings → Hugging Face token**. It is stored locally with
+   0600 permissions and sent only to huggingface.co for the gated models.
+3. On the first "Generate subtitles" run, the Whisper model downloads into
+   `~/.cache/myvideo` (large-v3 ≈ 3 GB, choose `small`/`tiny` in Settings
+   for less).
+
+## Usage walkthrough
+
+1. Open a video (drag-drop or **Open… → File…**).
+2. If `movie.srt`/`.vtt`/`.ass` exists next to it, subtitles load
+   automatically; otherwise **Load subs…** or drop a subtitle file on the
+   window.
+3. Play with **space**, scrub the bar, adjust speed/volume. Press **S**/**D**
+   to nudge subtitle timing ∓50 ms; the offset is remembered per video.
+4. **✨ Generate subtitles** transcribes the audio; the cue editor (E)
+   opens. Rename `Speaker 1` → a real name (renames every cue, instantly).
+   Export via **Export SRT/VTT/ASS**.
+
+Keyboard: `space` play/pause · `←/→` ±5 s · `J/L` ±10 s · `K` play/pause ·
+`S/D` offset ∓50 ms · `C` subtitles on/off · `E` cue editor · `F`
+fullscreen.
+
+## Acceptance fixture
+
+```bash
+scripts/make_fixture.sh        # ~1 min; needs macOS say + ffmpeg
+cargo test --workspace         # acceptance tests use the fixture when present
+```
+
+Creates `fixtures/fixture.mp4` (≈2 min, two alternating `say` voices) plus a
+reference `fixture.srt` with `[Jan]:`/`[Marie]:` cues.
+
+## Architecture (short version)
+
+- `crates/player-core` — playback engine: ffmpeg subprocesses (rawvideo RGBA
+  + s16le audio), cpal audio callback as the master clock, seek/speed via
+  child respawn.
+- `crates/subtitle` — SRT/VTT/ASS parse+serialize, speaker model, palette,
+  offset utilities, gap-heuristic diarization fallback.
+- `crates/media-tools` — ffprobe JSON + the 16 kHz mono extraction flags
+  ported from the QDN publishing pipeline (see `docs/MIGRATION.md`).
+- `crates/transcribe-bridge` — sidecar lifecycle + versioned JSON-lines
+  protocol (`sidecar/PROTOCOL.md`).
+- `crates/myvideo-app` — egui UI, settings, per-video project files,
+  generation worker.
+- `sidecar/` — Python venv (WhisperX/faster-whisper).
+
+Decisions and alternatives: `docs/ADR-001-tech-stack.md`.
+Everything reused from the old Electron pipeline: `docs/MIGRATION.md`.
+
+## Troubleshooting
+
+- **"could not find ffmpeg"** — `brew install ffmpeg`; the app also checks
+  `/opt/homebrew/bin` and `/usr/local/bin` automatically.
+- **Generate → "sidecar script not found / venv not found"** — run
+  `sidecar/setup.sh` once.
+- **Generate → error mentioning torch/torchaudio** — the pinned combo is
+  torch 2.6.0 + torchaudio 2.6.0 (whisperx 3.3.1 breaks on newer
+  torchaudio). Re-run `sidecar/setup.sh`, which pins both.
+- **Diarization says "401/gated model"** — accept the pyannote license on
+  both gated models and paste a working HF token in Settings. Without it you
+  still get subtitles with fallback speaker labels (the run note says so).
+- **"MyVideo.app can't be opened" (unsigned bundle)** —
+  `xattr -cr dist/MyVideo.app` or right-click → Open.
+- **Logs** — `~/Library/Application Support/MyVideo/logs/myvideo.log.<date>`
+  (rotating; also mirrored to stderr with `RUST_LOG=debug`).
+- **No audio device** (headless): playback falls back to a wall clock.
+
+## Scope notes
+
+Code signing/notarization, subtitle text/timing editing beyond speaker
+renames, and hardware decode by default are out of scope for v1 — see
+`docs/ASSUMPTIONS.md` for every recorded assumption.

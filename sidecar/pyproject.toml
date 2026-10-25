@@ -1,0 +1,29 @@
+[project]
+name = "myvideo-sidecar"
+version = "1.0.0"
+description = "MyVideo ASR/diarization sidecar (protocol v1)"
+requires-python = ">=3.11,<3.12"
+
+# Pinned for reproducible installs. WhisperX pulls faster-whisper,
+# pyannote.audio, torch and ctranslate2; the ladder in transcribe.py works
+# even when only the lighter subset installed cleanly.
+dependencies = [
+    "whisperx==3.3.1",
+    "faster-whisper==1.1.0",
+    # whisperx 3.3.1 breaks against torchaudio >= 2.7 (AudioMetaData removal);
+    # 2.6.0 is the verified combo on macOS arm64.
+    "torch==2.6.0",
+    "torchaudio==2.6.0",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+# Nothing extra: the setup script falls back to this subset when the full
+# whisperx set (torch ~2 GB) fails or the user wants a light install.
+light = [
+    "faster-whisper==1.1.0",
+]
+
+[tool.uv]
+# Keep the venv self-contained inside sidecar/.venv.
+package = false

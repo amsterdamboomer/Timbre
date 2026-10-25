@@ -1,0 +1,29 @@
+[package]
+name = "myvideo-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MyVideo — video player with speaker-labeled subtitles (UI shell)"
+
+[[bin]]
+name = "myvideo"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dirs = "6"
+eframe = "0.37"
+egui = "0.37"
+media-tools.workspace = true
+player-core.workspace = true
+rfd = "0.15"
+serde.workspace = true
+serde_json.workspace = true
+subtitle.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+transcribe-bridge.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

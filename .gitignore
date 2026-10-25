@@ -1,0 +1,13 @@
+# Build artifacts
+/target/
+/dist/
+
+# Local tool state (Mimosa security hook)
+/.mimosa/hook-state/
+
+# Python sidecar
+sidecar/.venv/
+sidecar/*.err
+
+# All local Mimosa tool state
+/.mimosa/
