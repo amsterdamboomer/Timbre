@@ -102,8 +102,10 @@ mod tests {
 
     #[test]
     fn round_trip_json() {
-        let mut s = Settings::default();
-        s.hf_token = "hf_secret".into();
+        let mut s = Settings {
+            hf_token: "hf_secret".into(),
+            ..Default::default()
+        };
         s.push_recent(std::path::Path::new("/tmp/a.mp4"));
         s.push_recent(std::path::Path::new("/tmp/b.mp4"));
         s.push_recent(std::path::Path::new("/tmp/a.mp4")); // dedup to front

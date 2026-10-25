@@ -167,9 +167,9 @@ impl MyVideoApp {
                     }
                 }
                 if let Some(project) = &mut self.project {
-                    project.subtitle_path = Some(path.clone());
+                    project.subtitle_path = Some(path.to_path_buf());
                 }
-                self.sub_path = Some(path.clone());
+                self.sub_path = Some(path.to_path_buf());
                 self.subs = Some(doc);
                 self.error = None;
                 tracing::info!("loaded subtitles from {}", path.display());

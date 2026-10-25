@@ -507,12 +507,8 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
             let color = egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
             ui.horizontal(|ui| {
                 ui.monospace(fmt_time(cue.start));
-                let rich = egui::RichText::new(format!(
-                    "{}",
-                    subtitle::speaker::apply_prefix(&pattern, Some(name), &cue.text)
-                ))
-                .color(color);
-                ui.label(rich);
+                let text = subtitle::speaker::apply_prefix(&pattern, Some(name), &cue.text);
+                ui.label(egui::RichText::new(text).color(color));
             });
         }
     });

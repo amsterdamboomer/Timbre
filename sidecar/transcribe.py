@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import threading
 import traceback
 
 PROTOCOL_VERSION = 1
@@ -61,37 +60,39 @@ def probe_capabilities() -> dict:
     return modes
 
 
-def watch_stdin_for_cancel() -> None:
-    """Belt-and-braces cancellation; the app's kill is the reliable path."""
-    try:
-        for line in sys.stdin:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                msg = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if msg.get("type") == "cancel":
-                _cancel_ids.add(msg.get("id", ""))
-    except Exception:
-        pass
-
-
 def cancelled(job_id: str) -> bool:
+    # Cooperative cancel (a "cancel" line seen between chunks); the app's
+    # process kill is the authoritative path.
     return job_id in _cancel_ids
 
 
-def model_dir() -> str:
-    # QDN convention (MIGRATION §3): models cached under ~/.cache.
-    d = os.path.expanduser(os.environ.get("MYVIDEO_MODELS_DIR", "~/.cache/myvideo"))
-    os.makedirs(d, exist_ok=True)
-    return d
+def _patch_hub_for_whisperx() -> None:
+    """whisperx 3.3.1 / pyannote predate huggingface_hub ≥0.20, which
+    renamed ``use_auth_token`` to ``token``. Patch the module-level
+    ``hf_hub_download`` references both libraries hold."""
+    import huggingface_hub as hh
+
+    orig = hh.hf_hub_download
+
+    def patched(*args, **kwargs):
+        if "use_auth_token" in kwargs:
+            kwargs["token"] = kwargs.pop("use_auth_token")
+        return orig(*args, **kwargs)
+
+    import pyannote.audio.core.pipeline as pl
+    pl.hf_hub_download = patched
 
 
 def run_whisperx(job: dict) -> None:
-    """Full pipeline: ASR → align → diarize → merged speaker segments."""
+    """Full pipeline: ASR → align → diarize → merged speaker segments.
+
+    ASR runs on faster-whisper's ``WhisperModel`` directly: whisperx 3.1's
+    ``load_model`` hub-download path can stall; the direct path is proven
+    and whisperx adds the alignment + diarization stages on top of its
+    output (whisperx.align accepts plain faster-whisper segments).
+    """
     import whisperx
+    from faster_whisper import WhisperModel
 
     job_id = job["id"]
     audio = job["audio_path"]
@@ -101,45 +102,62 @@ def run_whisperx(job: dict) -> None:
     model_name = opts.get("model") or "large-v3"
 
     progress(job_id, "asr", 5, f"loading model {model_name} ({device})")
-    model = whisperx.load_model(model_name, device, compute_type=compute,
-                                download_root=model_dir())
+    model = WhisperModel(model_name, device=device, compute_type=compute)
     language = opts.get("language") or None
     audio_data = whisperx.load_audio(audio)
     progress(job_id, "asr", 15, "transcribing")
-    result = model.transcribe(audio_data, batch_size=16, language=language)
-    detected = result.get("language")
+    segments_iter, info = model.transcribe(
+        audio_data, language=language, vad_filter=True)
+    segments = [{"start": s.start, "end": s.end, "text": s.text}
+                for s in segments_iter]
+    detected = info.language
+    result = {"segments": segments, "language": detected}
 
-    progress(job_id, "align", 55, "aligning word timestamps")
-    align_model, meta = whisperx.load_align_model(
-        result.get("language", "en"), device)
-    result = whisperx.align(result["segments"], align_model, meta, audio_data,
-                            device, return_char_alignments=False)
+    try:
+        progress(job_id, "align", 55, "aligning word timestamps")
+        align_model, meta = whisperx.load_align_model(detected or "en", device)
+        result = whisperx.align(result["segments"], align_model, meta,
+                                audio_data, device,
+                                return_char_alignments=False)
+        segments = result["segments"]
+    except Exception as e:  # alignment is an enhancement — degrade cleanly
+        traceback.print_exc(file=sys.stderr)
+        progress(job_id, "align", 55,
+                 f"alignment unavailable ({e.__class__.__name__}) — "
+                 "keeping segment-level timings")
 
-    segments = result["segments"]
     num_speakers = None
 
     if opts.get("diarize", True):
-        try:
-            progress(job_id, "diarize", 70, "diarizing (pyannote)")
-            token = opts.get("hf_token") or os.environ.get("HF_TOKEN")
-            pipeline = whisperx.DiarizationPipeline(
-                use_auth_token=token, device=device)
-            diarize_segments = pipeline(
-                audio_data,
-                min_speakers=opts.get("min_speakers"),
-                max_speakers=opts.get("max_speakers"),
-            )
-            progress(job_id, "merge", 85, "merging speakers into cues")
-            result = whisperx.assign_word_speakers(diarize_segments, result)
-            speakers = {s.get("speaker") for s in result["segments"]
-                        if s.get("speaker")}
-            num_speakers = len(speakers) if speakers else None
-            segments = result["segments"]
-        except Exception as e:  # diarization is optional — degrade
-            traceback.print_exc(file=sys.stderr)
-            progress(job_id, "merge", 85,
-                     f"diarization unavailable ({e.__class__.__name__}) — "
-                     "ASR-only result; the app will apply its fallback")
+        token = opts.get("hf_token") or os.environ.get("HF_TOKEN")
+        if not token:
+            # pyannote models are gated; without a token the hub fetch can
+            # stall — skip fast and let the app apply its fallback.
+            progress(job_id, "merge", 70,
+                     "diarization skipped — no Hugging Face token "
+                     "(set one in Settings); the app will apply its fallback")
+        else:
+            try:
+                progress(job_id, "diarize", 70, "diarizing (pyannote)")
+                _patch_hub_for_whisperx()
+                pipeline = whisperx.DiarizationPipeline(
+                    use_auth_token=token, device=device)
+                diarize_segments = pipeline(
+                    audio_data,
+                    min_speakers=opts.get("min_speakers"),
+                    max_speakers=opts.get("max_speakers"),
+                )
+                progress(job_id, "merge", 85, "merging speakers into cues")
+                result = whisperx.assign_word_speakers(diarize_segments, result)
+                speakers = {s.get("speaker") for s in result["segments"]
+                            if s.get("speaker")}
+                num_speakers = len(speakers) if speakers else None
+                segments = result["segments"]
+            except Exception as e:  # diarization is optional — degrade
+                traceback.print_exc(file=sys.stderr)
+                progress(job_id, "merge", 85,
+                         f"diarization unavailable ({e.__class__.__name__}) — "
+                         "ASR-only result; the app will apply its fallback")
 
     out = []
     for seg in segments:
@@ -173,8 +191,9 @@ def run_asr_only(job: dict) -> None:
     compute = os.environ.get("MYVIDEO_COMPUTE", "int8")
 
     progress(job_id, "asr", 5, f"loading model {model_name} ({device})")
-    model = WhisperModel(model_name, device=device, compute_type=compute,
-                         download_root=model_dir())
+    # Default HF cache (~/.cache/huggingface) — it is also where whisper
+    # models from other tools already live on this machine.
+    model = WhisperModel(model_name, device=device, compute_type=compute)
     segments_iter, info = model.transcribe(
         audio,
         language=job.get("language") or None,
@@ -225,12 +244,11 @@ def handle_job(job: dict) -> None:
 
 
 def main() -> int:
-    # The app pings at startup; reply with capabilities immediately.
-    threading.Thread(target=watch_stdin_for_cancel, daemon=True).start()
+    # Single reader: the main loop dispatches every line — a separate
+    # watcher thread would race for stdin reads and could swallow jobs.
     send({"type": "ready", "protocol_version": PROTOCOL_VERSION,
           "modes": probe_capabilities()})
 
-    # Main loop reads job lines (the cancel watcher consumes cancel lines).
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -243,9 +261,9 @@ def main() -> int:
         if mtype == "job":
             handle_job(msg)
         elif mtype == "cancel":
-            continue  # handled by watcher
+            _cancel_ids.add(msg.get("id", ""))
         elif mtype == "ping":
-            continue  # ready already sent
+            continue  # ready already sent at startup
     return 0
 
 

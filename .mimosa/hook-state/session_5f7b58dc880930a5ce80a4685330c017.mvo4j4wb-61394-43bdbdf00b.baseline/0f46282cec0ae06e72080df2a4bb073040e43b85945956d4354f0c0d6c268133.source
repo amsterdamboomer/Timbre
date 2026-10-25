@@ -25,7 +25,10 @@ uv venv --python "$PY" "$VENV" >/dev/null 2>&1 || uv venv "$VENV" >/dev/null 2>&
 }
 
 echo "· installing pinned dependencies (whisperx + faster-whisper)…"
+# torch/torchaudio pinned: whisperx 3.3.1 breaks against torchaudio ≥2.7
+# (AudioMetaData removal) — 2.6.0 is the verified combo on macOS arm64.
 if uv pip install --python "$VENV/bin/python" -r <(printf '%s\n' \
+        "torch==2.6.0" "torchaudio==2.6.0" "matplotlib" \
         "whisperx==3.3.1" "faster-whisper==1.1.0") 2>setup-full.err; then
     echo "✓ full stack installed (ASR + diarization)"
 else
