@@ -48,9 +48,9 @@ harness/project-documentatie (Nederlands).
   live-2026-10-26.png`). Rolback: `wp post delete 872 --force` + WP-DB-backup
   `/root/bfwp-db-pre-timbre-20261026-220626.sql` op pbfs2. **Status op de
   pagina = eerlijk "in ontwikkeling"**, CTA "Vroege toegang →" naar
-  `/contact/?dienst=Timbre` (pag. 125). Nog niet in de nav-menu (bewust;
-  menu-item is een aparte act — op verzoek). **Open (op verzoek):** `/timbre`
-  in de nav-menu; publieke Linux-build + publieke Mac-download.
+  `/contact/?dienst=Timbre` (pag. 125). ~~Nog niet in de nav-menu (bewust;
+  menu-item is een aparte act — op verzoek).~~ **Inmiddels achterhaald door
+  sessie 6: pagina = `/myvideo` + menu-item + homepage-tegel.**
 - **GIT-HANDOFF VOOR ZCODE (dezelfde sessie)**: de MyVideo-repo is **vertakt
   / unrelated-history** — `origin/main` draait op aparte "snapshot"-commits
   (coding-side = ZCode), `local main` heeft de coding-historie + **5 branding-
@@ -58,6 +58,51 @@ harness/project-documentatie (Nederlands).
   geen gemeenschappelijke root) → **niets geforced, git aan ZCode overgelaten**
   (Patrick: coding + git-afstemming = ZCode; pi deed alleen branding).
   Volledige handoff: `docs/zcode-git-handoff-2026-10-26.md`. **Website-ronde
+  2 (KLAAR, zie hieronder): /timbre → /myvideo, menu-item, homepage-tegel.**
+
+### Sessie 6 (2026-10-26, laat) — website-ronde 2: /myvideo in menu + homepage-tegel
+
+Patrick's opdracht: **MyVideo in de navigatie + pagina op `/myvideo.html`
+(→ `/myvideo/`) + homepage-tegel in brainfusion-stijl; in ontwikkeling,
+komt snel; géén publieke GitHub-link op de site; GitHub-repo blijft
+bijgewerkt (ZCode's taak).**
+
+- **Pagina 872 hernoemd**: titel `Timbre` → **`MyVideo`**, slug `timbre` →
+  **`myvideo`** (HTTP 200; oude `/timbre/` = 404). Content = `branding/
+  myvideo-landing.html` (zelfde pentecost-stijl/hero, woordbeeld **MYVIDEO**,
+  tagline en copy coherent MyVideo, CTA `/contact/?dienst=MyVideo`).
+  **Geen GitHub-link** op de pagina (geverifieerd).
+- **Menu (Menu1, tid 4)**: item **MyVideo** → `/myvideo/`, positie 13 (direct
+  na MyChat); Kinderboeken/Cloud/etc. automatisch doorgeschoven.
+- **Homepage-tegel** in `wp-content/themes/brainfusion-modern/template-home.php`
+  (na de MyChat-tegel, vóór Kinderboeken): 🎬 **MyVideo** — "Ondertitels waarin
+  je **ziet wie praat** — elke spreker een eigen naam en kleur. Lokaal op je
+  Mac, je video verlaat je machine niet." `php -l` schoon.
+- **Live geverifieerd**: `/` 200 + tegel aanwezig (plek 8) + 2× menu-link;
+  `/myvideo/` 200; hero-SVG intact (MYVIDEO + 3 sprekerskleuren #E69F00/
+  #56B4E9/#009E73), alle 5 secties, geen PHP-fouten, geen dangling
+  `/timbre`-verwijzingen in de DB.
+- **WP-CLI-valkuilen (vastgelegd)**: `wp post update --post_content=@file`
+  neemt het bestand **niet** (schrijft letterlijk `@/tmp/...` als content) →
+  gebruik de **positionele file-arg** `wp post update 872 /tmp/f.html`.
+  `--post_slug` bestaat niet (het is `--post_name`). `wp menu item add`/
+  `create` bestaan niet → **`wp menu item add-post`**. `wp eval` is op deze
+  box onbetrouwbaar (PHP-parse-fouten) → menu-werk via `add-post`.
+- **Backups/rollback**: DB `/root/bfwp-db-pre-myvideo-20261026-230218.sql`
+  (vóór pagina-edit) + `/root/bfwp-db-pre-myvideo-menu2-20261026-233134.sql`
+  (vóór menu) op pbfs2; theme-backup `template-home.php.bak-pre-myvideo-tile-
+  20261026-234559`. Rollback tegel = die `.bak` terugzetten; menu = item
+  verwijderen; pagina = `wp post update 872 --post_name=timbre` of uit de DB.
+- **`/myvideo.html` werkt** via nieuwe mu-plugin `bf-url-redirects.php`
+  (kleine expliciete map): `/myvideo.html` → **301** → `/myvideo/`; ook
+  `/myvideo`, `/timbre` en `/timbre.html` → `/myvideo/`. Rollback = bestand
+  weggooien. `php -l` schoon.
+- **Eindcheck live**: `/` 200, `/myvideo.html` 301→200, `/myvideo/` 200,
+  `/mychat/` 200, 3 myvideo-links op de homepage, pagina heeft `MYVIDEO`
+  en **0** github-verwijzingen.
+- **Open**: publieke Linux-build + publieke Mac-download (ongetekende `.app`
+  in `dist/`); pagina-status blijft eerlijk **"in ontwikkeling"**; `/myvideo`
+  staat in het menu — een "komt snel"-badge is niet toegevoegd (kan later).
   2 (in uitvoering): /timbre in de menu als "MyVideo", URL → /myvideo,
   homepage-tegel "MyVideo", géén github-link op de pagina.**
 - **GIT-RESOLUTIE (ZCode, op Patrick's "jij bent de baas over git")**: de
