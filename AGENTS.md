@@ -51,6 +51,15 @@ harness/project-documentatie (Nederlands).
   `/contact/?dienst=Timbre` (pag. 125). Nog niet in de nav-menu (bewust;
   menu-item is een aparte act — op verzoek). **Open (op verzoek):** `/timbre`
   in de nav-menu; publieke Linux-build + publieke Mac-download.
+- **GIT-HANDOFF VOOR ZCODE (dezelfde sessie)**: de MyVideo-repo is **vertakt
+  / unrelated-history** — `origin/main` draait op aparte "snapshot"-commits
+  (coding-side = ZCode), `local main` heeft de coding-historie + **5 branding-
+  commits** (pi: 162dc2d→4ea0a83). `git merge origin/main` faalt (unrelated,
+  geen gemeenschappelijke root) → **niets geforced, git aan ZCode overgelaten**
+  (Patrick: coding + git-afstemming = ZCode; pi deed alleen branding).
+  Volledige handoff: `docs/zcode-git-handoff-2026-10-26.md`. **Website-ronde
+  2 (in uitvoering): /timbre in de menu als "MyVideo", URL → /myvideo,
+  homepage-tegel "MyVideo", géén github-link op de pagina.**
 
 **2026-10-26 (sessie 4) — fase A: Linux-port + packages; fase B: video-maker.**
 
