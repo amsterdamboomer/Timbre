@@ -183,11 +183,15 @@ harness/project-documentatie (Nederlands).
    `small` + `HF_HUB_OFFLINE=1` ook binnen (W4, sessie 2).
 2. **Diarization met token**: ✅ afgerond — pyannote draait live (5
    sprekers), merges/hernoemingen verifieert Patrick in de praktijk.
-3. **Security-hook (Mimosa)**: schrijfrecht in dit project verloopt via
-   Write/Edit; process-spawning uitsluitend met letterlijk programmanaam +
-   `augmented_path()` (patroon vastgelegd in de
-   myvideo-build-run-skill). Full-scan opnieuw draaien voor een
-   "veilig"-oordeel (hook adviseert; zie `docs/TOOLING-SETUP.md`).
+3. **Security-hook (Mimosa)**: ✅ afgerond (2026-10-26, op Patrick's "nu
+   doen") — volledige deep-scan, verzegeld:
+   `scan-2026-10-26T22-21-16.087Z-3129fe8bbb89`,
+   seal `sha256:72dd89ca…9b3d41`; **0 findings**, 476 pakketten
+   gescand, 0 advisory-treffers, 1 pakket onbekend in de offline-advisorydb
+   (geen oordeel). Procesregels blijven: schrijfrecht via Write/Edit;
+   process-spawning uitsluitend met letterlijk programmanaam +
+   `augmented_path()`. Scan-artefacten:
+   `~/.mimosa/security-scans/project-4f0031c98ac55b0e105bd84b/…`.
 4. **Platform-besluit (sessie 4)**: Apple-Silicon-only — geen Intel-Mac-pad
    (ASR-stack heeft geen macOS-x86-wheels). `MYVIDEO_HWACCEL=1` is
    macOS-only (VideoToolbox); Linux decodeert op CPU met log-waarschuwing.
@@ -200,7 +204,10 @@ harness/project-documentatie (Nederlands).
 
 ## Configuratie
 
-- Werkdir: `/Users/patrickbomer/Projecten/MyVideo` (git, alleen-lokaal).
+- Werkdir: `/Users/patrickbomer/Projecten/MyVideo`; remote:
+  `github.com/amsterdamboomer/MyVideo` — **PRIVÉ (MOET privé blijven;
+  nooit openbaar zonder expliciete opdracht van Patrick)**. Alleen ZCode
+  commit/pusht (afpraak sessie 5, git-resolutie `8f2dc8a`/`b825307`).
 - Bouwen/runnen: zie `README.md` of skill `myvideo-build-run`.
 - Skills (user-scope): `myvideo-build-run`, `subtitle-format-specs` (M1).
 - Schrijfrecht buiten de werkmap: **uitsluitend** `~/.zcode/skills/`
