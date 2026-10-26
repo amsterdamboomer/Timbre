@@ -1,18 +1,18 @@
 #!/bin/bash
-# make_appimage.sh — build a MyVideo AppImage (run this ON the Linux machine).
+# make_appimage.sh — build a Timbre AppImage (run this ON the Linux machine).
 #
 # Prerequisites (see docs/INSTALL-LINUX.md):
 #   rustup/cargo, ffmpeg on PATH, and one of curl/wget for the linuxdeploy
 #   download (or set LINUXDEPLOY=/path/to/linuxdeploy to skip the download).
 #
 # Usage:  ./scripts/make_appimage.sh
-# Output: dist/MyVideo-<arch>.AppImage
+# Output: dist/Timbre-<arch>.AppImage
 #
 # Deliberately not hermetic (session 4, "eerst bewezen werken"): the
 # AppImage carries the app binary + icon + desktop file only. The host
 # provides ffmpeg/ffprobe, X11/Wayland libraries and the audio stack, as
 # documented in docs/INSTALL-LINUX.md. Generation (ASR) uses the sidecar
-# folder chosen in MyVideo's Settings (sidecar/setup.sh).
+# folder chosen in Timbre's Settings (sidecar/setup.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,7 +22,7 @@ need cargo || { echo "cargo missing — install rustup first (docs/INSTALL-LINUX
 
 ARCH=$(uname -m)
 BUILD="$(pwd)/target/appimage"
-APPDIR="$BUILD/MyVideo.AppDir"
+APPDIR="$BUILD/Timbre.AppDir"
 
 echo "· building release binary…"
 cargo build --release
@@ -30,28 +30,29 @@ cargo build --release
 echo "· assembling AppDir…"
 rm -rf "$BUILD"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/512x512/apps" "$APPDIR/usr/share/applications" dist
-cp target/release/myvideo "$APPDIR/usr/bin/myvideo"
+cp target/release/myvideo "$APPDIR/usr/bin/timbre"
 
 # Placeholder icon (blue tile with a light frame) — the repo has no icon
-# assets yet; replace usr/share/icons/.../myvideo.png to rebrand.
+# assets yet; replace usr/share/icons/.../timbre.png with the Timbre
+# mark (branding/mark/timbre-icon.svg) to finish the rebrand.
 ffmpeg -hide_banner -loglevel error -y \
     -f lavfi -i "color=c=0x1e6bb8:s=512x512:d=1" \
     -vf "drawbox=x=104:y=176:w=304:h=160:color=white@0.85:t=fill" \
-    -frames:v 1 "$APPDIR/usr/share/icons/hicolor/512x512/apps/myvideo.png"
+    -frames:v 1 "$APPDIR/usr/share/icons/hicolor/512x512/apps/timbre.png"
 
-cat > "$APPDIR/usr/share/applications/myvideo.desktop" << EOF
+cat > "$APPDIR/usr/share/applications/timbre.desktop" << EOF
 [Desktop Entry]
 Type=Application
-Name=MyVideo
+Name=Timbre
 Comment=Video player with speaker-labeled subtitles
-Exec=myvideo %f
-Icon=myvideo
+Exec=timbre %f
+Icon=timbre
 Categories=AudioVideo;Video;Player;
 MimeType=video/mp4;video/quicktime;video/x-matroska;video/webm;video/x-msvideo;audio/mpeg;audio/x-wav;audio/mp4;
 Terminal=false
 EOF
-cp "$APPDIR/usr/share/applications/myvideo.desktop" "$APPDIR/myvideo.desktop"
-cp "$APPDIR/usr/share/icons/hicolor/512x512/apps/myvideo.png" "$APPDIR/.DirIcon"
+cp "$APPDIR/usr/share/applications/timbre.desktop" "$APPDIR/timbre.desktop"
+cp "$APPDIR/usr/share/icons/hicolor/512x512/apps/timbre.png" "$APPDIR/.DirIcon"
 
 echo "· linuxdeploy…"
 if [ -n "${LINUXDEPLOY:-}" ]; then
@@ -82,10 +83,10 @@ cd ..
 
 # linuxdeploy names the output after the desktop-file ID; normalize.
 PRODUCED=$(ls -t dist/*.AppImage 2>/dev/null | head -1 || true)
-if [ -n "$PRODUCED" ] && [ "$PRODUCED" != "dist/MyVideo-$ARCH.AppImage" ]; then
-    mv -f "$PRODUCED" "dist/MyVideo-$ARCH.AppImage"
+if [ -n "$PRODUCED" ] && [ "$PRODUCED" != "dist/Timbre-$ARCH.AppImage" ]; then
+    mv -f "$PRODUCED" "dist/Timbre-$ARCH.AppImage"
 fi
 
-echo "✓ dist/MyVideo-$ARCH.AppImage"
-echo "  Run:  ./dist/MyVideo-$ARCH.AppImage    (needs ffmpeg + X11/Wayland on the"
+echo "✓ dist/Timbre-$ARCH.AppImage"
+echo "  Run:  ./dist/Timbre-$ARCH.AppImage    (needs ffmpeg + X11/Wayland on the"
 echo "  host — see docs/INSTALL-LINUX.md; ASR via Settings → Sidecar folder)"

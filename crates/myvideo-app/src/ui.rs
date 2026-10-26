@@ -992,7 +992,7 @@ fn render_window(app: &mut MyVideoApp, ctx: &egui::Context) {
                     .as_ref()
                     .and_then(|p| p.file_stem())
                     .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_else(|| "myvideo".into());
+                    .unwrap_or_else(|| "timbre".into());
                 app.dialog_request = Some(crate::app::DialogKind::PickRenderOutput {
                     file_name: format!("{stem}.mp4"),
                 });

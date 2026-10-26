@@ -12,13 +12,13 @@ fn main() -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1024.0, 640.0])
-            .with_title("MyVideo")
+            .with_title("Timbre")
             .with_drag_and_drop(true),
         ..Default::default()
     };
 
     eframe::run_native(
-        "MyVideo",
+        "Timbre",
         options,
         Box::new(|cc| Ok(Box::new(MyVideoApp::new(cc)))),
     )

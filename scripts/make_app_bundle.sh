@@ -1,32 +1,35 @@
 #!/bin/bash
-# make_app_bundle.sh — minimal unsigned MyVideo.app bundle (mission §7:
-# signing/notarization out of scope).
+# make_app_bundle.sh — minimal unsigned Timbre.app bundle (mission §7:
+# signing/notarization out of scope). The on-disk binary + internal data
+# dirs stay `myvideo`; only the user-visible layer (window title, .app
+# name, Info.plist) is relabelled to the public brand "Timbre".
 #
 # Usage:  scripts/make_app_bundle.sh   (from the workspace root or anywhere)
-# Output: dist/MyVideo.app
+# Output: dist/Timbre.app
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BIN="target/release/myvideo"
 [ -x "$BIN" ] || { echo "release binary missing — run: cargo build --release" >&2; exit 1; }
 
-APP="dist/MyVideo.app"
+APP="dist/Timbre.app"
 CONTENTS="$APP/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
 
 rm -rf "$APP"
 mkdir -p "$MACOS" "$RESOURCES"
-cp "$BIN" "$MACOS/MyVideo"
+cp "$BIN" "$MACOS/Timbre"
 
 cat > "$CONTENTS/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleExecutable</key><string>MyVideo</string>
-    <key>CFBundleIdentifier</key><string>nl.brainfusion.myvideo</string>
-    <key>CFBundleName</key><string>MyVideo</string>
+    <key>CFBundleExecutable</key><string>Timbre</string>
+    <key>CFBundleIdentifier</key><string>nl.brainfusion.timbre</string>
+    <key>CFBundleName</key><string>Timbre</string>
+    <key>CFBundleDisplayName</key><string>Timbre</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
