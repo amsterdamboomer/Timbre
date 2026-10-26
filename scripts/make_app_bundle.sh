@@ -21,6 +21,12 @@ rm -rf "$APP"
 mkdir -p "$MACOS" "$RESOURCES"
 cp "$BIN" "$MACOS/Timbre"
 
+# App icon (graceful — needs qlmanage on macOS; skip with a warning):
+ICN=""; if command -v /usr/bin/qlmanage >/dev/null 2>&1; then
+  bash scripts/make_icon.sh >/dev/null 2>&1 && ICN="dist/Timbre.icns"
+fi
+[ -f "$ICN" ] && cp -f "$ICN" "$RESOURCES/Timbre.icns"
+
 cat > "$CONTENTS/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -30,6 +36,7 @@ cat > "$CONTENTS/Info.plist" << 'EOF'
     <key>CFBundleIdentifier</key><string>nl.brainfusion.timbre</string>
     <key>CFBundleName</key><string>Timbre</string>
     <key>CFBundleDisplayName</key><string>Timbre</string>
+    <key>CFBundleIconFile</key><string>Timbre</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>

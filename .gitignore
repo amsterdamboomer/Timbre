@@ -2,6 +2,11 @@
 /target/
 /dist/
 
+# Generated app-icon binaries (reproducible from branding/mark/timbre-icon.svg
+# via scripts/make_icon.sh) — git is code, not data
+/branding/icon/
+
+
 # Local tool state (Mimosa security hook) — any depth
 .mimosa/
 
@@ -12,3 +17,6 @@ __pycache__/
 
 # ZCode local state
 .zcode/
+
+# Local session / prompt logs (not repo content)
+sessie/
