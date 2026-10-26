@@ -67,27 +67,33 @@ Patrick's opdracht: **MyVideo in de navigatie + pagina op `/myvideo.html`
 komt snel; géén publieke GitHub-link op de site; GitHub-repo blijft
 bijgewerkt (ZCode's taak).**
 
-- **Pagina 872 hernoemd**: titel `Timbre` → **`MyVideo`**, slug `timbre` →
-  **`myvideo`** (HTTP 200; oude `/timbre/` = 404). Content = `branding/
-  myvideo-landing.html` (zelfde pentecost-stijl/hero, woordbeeld **MYVIDEO**,
-  tagline en copy coherent MyVideo, CTA `/contact/?dienst=MyVideo`).
-  **Geen GitHub-link** op de pagina (geverifieerd).
-- **Menu (Menu1, tid 4)**: item **MyVideo** → `/myvideo/`, positie 13 (direct
-  na MyChat); Kinderboeken/Cloud/etc. automatisch doorgeschoven.
+- **Pagina 872**: titel `Timbre` → **`MyVideo`**, slug `timbre` →
+  **`myvideo`** (HTTP 200; oude `/timbre/` = 301 → `/myvideo/`). **De
+  pagina-NAAM is MyVideo, de branding blijft Timbre** (Patrick's correctie):
+  content = `branding/timbre-landing.html` — hero `TIMBRE`, "Waarom
+  Timbre?", tagline, CTA `/contact/?dienst=Timbre`. Geen GitHub-link.
+- **Menu (Menu1)**: item **MyVideo** → `/myvideo/` als **kind van
+  `Diensten`** (item 432) — dus **in de dropdown**, niet los; volgorde
+  MyChat → **MyVideo** → Kinderboeken (Cloud onderaan).
 - **Homepage-tegel** in `wp-content/themes/brainfusion-modern/template-home.php`
   (na de MyChat-tegel, vóór Kinderboeken): 🎬 **MyVideo** — "Ondertitels waarin
   je **ziet wie praat** — elke spreker een eigen naam en kleur. Lokaal op je
   Mac, je video verlaat je machine niet." `php -l` schoon.
-- **Live geverifieerd**: `/` 200 + tegel aanwezig (plek 8) + 2× menu-link;
-  `/myvideo/` 200; hero-SVG intact (MYVIDEO + 3 sprekerskleuren #E69F00/
-  #56B4E9/#009E73), alle 5 secties, geen PHP-fouten, geen dangling
-  `/timbre`-verwijzingen in de DB.
+- **Live geverifieerd**: `/` 200 + tegel aanwezig (plek 8) + MyVideo **in de
+  Diensten-dropdown** (MyChat → MyVideo → Kinderboeken); `/myvideo/` 200 met
+  `TIMBRE`-hero; geen PHP-fouten, geen dangling `/timbre`-verwijzingen.
+- **Naamgeving (Patrick's regel)**: **alleen de pagina en de homepage-tegel
+  heten MyVideo**; het merk/branding binnen de pagina is **Timbre**. Tegeleigen
+  `branding/myvideo-landing.html` bestaat nog als MyVideo-variant, maar is
+  **niet** de live content.
 - **WP-CLI-valkuilen (vastgelegd)**: `wp post update --post_content=@file`
   neemt het bestand **niet** (schrijft letterlijk `@/tmp/...` als content) →
   gebruik de **positionele file-arg** `wp post update 872 /tmp/f.html`.
   `--post_slug` bestaat niet (het is `--post_name`). `wp menu item add`/
-  `create` bestaan niet → **`wp menu item add-post`**. `wp eval` is op deze
-  box onbetrouwbaar (PHP-parse-fouten) → menu-werk via `add-post`.
+  `create` bestaan niet → **`wp menu item add-post`**; `wp menu item update`
+  neemt **alleen `<db-id>`** (geen menunaam); dropdown-kind maken =
+  `--parent-id=<ouder-id>` (Diensten = **432**). `wp eval` is op deze box
+  onbetrouwbaar (PHP-parse-fouten) → menu-werk via `add-post`/`update`.
 - **Backups/rollback**: DB `/root/bfwp-db-pre-myvideo-20261026-230218.sql`
   (vóór pagina-edit) + `/root/bfwp-db-pre-myvideo-menu2-20261026-233134.sql`
   (vóór menu) op pbfs2; theme-backup `template-home.php.bak-pre-myvideo-tile-
