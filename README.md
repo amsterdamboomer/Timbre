@@ -151,8 +151,10 @@ Everything reused from the old Electron pipeline: `docs/MIGRATION.md`.
 
 ## Scope notes
 
-Code signing/notarization and hardware decode by default (`MYVIDEO_HWACCEL=1`
-is opt-in and macOS-only — Linux decodes on CPU) are out of scope for v1;
-platform targets are macOS Apple Silicon + Linux (no Intel-Mac build — the
-ASR stack no longer ships macOS-x86 wheels). See `docs/ASSUMPTIONS.md` for
-every recorded assumption.
+Hardware decode by default (`MYVIDEO_HWACCEL=1` is opt-in and macOS-only —
+Linux decodes on CPU) is out of scope for v1. **Code signing/notarization
+is deliberately not planned** (decision 2026-10-26): the app and DMG stay
+unsigned by design — no Apple Developer coupling. Platform targets are
+macOS Apple Silicon + Linux (no Intel-Mac build — the ASR stack no longer
+ships macOS-x86 wheels). See `docs/ASSUMPTIONS.md` for every recorded
+assumption.

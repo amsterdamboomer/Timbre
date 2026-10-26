@@ -41,6 +41,13 @@ Linux-machine via `scripts/make_appimage.sh`.
 - **Nieuwe dependencies** (regel 4: gemeld): `ab_glyph 0.2` (tekstrastering,
   zat al transitive via egui) en `png 0.17` (strookjes wegschrijven) in
   media-tools; `dirs 6` in transcribe-bridge (logpad-hint).
+- **Codesigning bewust níét gepland (2026-10-26, besluit Patrick)**: app/DMG
+  blijven ongetekend — geen Apple Developer-account, geen notarisering;
+  **geen bigtech-koppeling gewenst**. Dit is de bedoelde eindstaat, geen
+  tussenstap; Gatekeeper-workaround blijft in README/INSTALL-docs.
+- **Repo-privé-beleid (2026-10-26)**: GitHub-remote
+  (`amsterdamboomer/MyVideo`) is en blijft **privé**; nooit openbaar zonder
+  expliciete opdracht van Patrick; alleen ZCode commit/pusht.
 
 ## Open punten
 

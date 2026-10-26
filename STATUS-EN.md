@@ -41,6 +41,13 @@ Linux machine via `scripts/make_appimage.sh`.
 - **New dependencies** (reported per house rule): `ab_glyph 0.2` (text
   rasterization, already transitive via egui) and `png 0.17` (writing the
   strips) in media-tools; `dirs 6` in transcribe-bridge (log-path hint).
+- **Code signing deliberately not planned (2026-10-26, Patrick's decision)**:
+  app/DMG stay unsigned — no Apple Developer account, no notarization;
+  **no big-tech coupling desired**. This is the intended end state, not an
+  interim step; the Gatekeeper workaround stays in README/INSTALL docs.
+- **Private-repo policy (2026-10-26)**: the GitHub remote
+  (`amsterdamboomer/MyVideo`) is and stays **private**; never public
+  without Patrick's explicit instruction; only ZCode commits/pushes.
 
 ## Open points
 
