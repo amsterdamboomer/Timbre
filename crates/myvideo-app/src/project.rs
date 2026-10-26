@@ -22,6 +22,11 @@ pub struct Project {
     /// they're palette-stable by first appearance).
     #[serde(default)]
     pub speaker_names: BTreeMap<String, String>,
+    /// Speaker id → speaker id (W2): one real person detected as two
+    /// speakers (mic change, distance). Applied after `speaker_names` when
+    /// a subtitle file is reloaded, so a manual merge survives restarts.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub speaker_merges: BTreeMap<String, String>,
     #[serde(default)]
     pub subtitles_visible: bool,
 }
@@ -35,6 +40,7 @@ impl Project {
             last_position: 0.0,
             subtitle_path: None,
             speaker_names: BTreeMap::new(),
+            speaker_merges: BTreeMap::new(),
             subtitles_visible: true,
         }
     }
@@ -84,6 +90,7 @@ mod tests {
         p.subtitle_offset_ms = -500;
         p.last_position = 12.5;
         p.speaker_names.insert("spk_1".into(), "Patrick".into());
+        p.speaker_merges.insert("spk_2".into(), "spk_1".into());
         p.subtitle_path = Some(dir.path().join("v.srt"));
         p.save().expect("save");
         let back = Project::load(&media).expect("load");
@@ -91,6 +98,10 @@ mod tests {
         assert_eq!(
             back.speaker_names.get("spk_1").map(String::as_str),
             Some("Patrick")
+        );
+        assert_eq!(
+            back.speaker_merges.get("spk_2").map(String::as_str),
+            Some("spk_1")
         );
         assert_eq!(back.last_position, 12.5);
         assert!(back.subtitle_path.is_some());

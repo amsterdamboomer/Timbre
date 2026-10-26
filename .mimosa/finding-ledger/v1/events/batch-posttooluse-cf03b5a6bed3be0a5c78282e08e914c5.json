@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "posttooluse-cf03b5a6bed3be0a5c78282e08e914c5",
+  "runId": null,
+  "runStatus": "completed",
+  "coverage": {
+    "status": "complete",
+    "reasons": []
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "PostToolUse"
+  },
+  "revision": null,
+  "diffHash": null,
+  "rulesVersion": null,
+  "sessionHash": "9c64265f1ce3fa7970db4ca12c290847d1dfdef6e336687d2e0b7fb342774f1f",
+  "reportRef": null,
+  "events": [
+    {
+      "eventId": "hook-93e5f88ae63c1a0d46e35e186d45ec89",
+      "findingId": "mimosa-9e90fd1e3df120bb9625d8e5",
+      "type": "static_fix_verified",
+      "at": "2026-10-25T12:50:37.649Z",
+      "identity": {
+        "projectRelativeFile": "crates/player-core/src/session.rs",
+        "ruleId": "security",
+        "codeEvidenceHash": "c3e215284a173a76b5481c800a81f208abbc438367da01b35a4ed3b3342238a5",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 20,
+      "endLine": 20,
+      "reasonCode": "static_rescan_passed",
+      "reportedToAgent": false,
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "evidenceHash": "c3e215284a173a76b5481c800a81f208abbc438367da01b35a4ed3b3342238a5"
+      },
+      "sequence": 0
+    },
+    {
+      "eventId": "hook-90eef5c4c83b9a127e63ccbb23e6811b",
+      "findingId": "mimosa-3fc05e4ee0a4cfcf5a2aa612",
+      "type": "static_fix_verified",
+      "at": "2026-10-25T12:50:37.649Z",
+      "identity": {
+        "projectRelativeFile": "crates/player-core/src/session.rs",
+        "ruleId": "security",
+        "codeEvidenceHash": "dd3774c32a2f3a1b8254a0544d12d6f47e03a141c37c529c03941b3d59343ac1",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 57,
+      "endLine": 57,
+      "reasonCode": "static_rescan_passed",
+      "reportedToAgent": false,
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "evidenceHash": "dd3774c32a2f3a1b8254a0544d12d6f47e03a141c37c529c03941b3d59343ac1"
+      },
+      "sequence": 1
+    },
+    {
+      "eventId": "hook-d7b06ca6313093ff4b0c02ff8ee3e077",
+      "findingId": "mimosa-5232535d86647fc874837a29",
+      "type": "static_fix_verified",
+      "at": "2026-10-25T12:50:37.649Z",
+      "identity": {
+        "projectRelativeFile": "crates/player-core/src/session.rs",
+        "ruleId": "security",
+        "codeEvidenceHash": "c51e59ddf1cb6dd239779affb2ffe82b591cac2fcad747fcd2e961ebd1ec11a6",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 23,
+      "endLine": 23,
+      "reasonCode": "static_rescan_passed",
+      "reportedToAgent": false,
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "evidenceHash": "c51e59ddf1cb6dd239779affb2ffe82b591cac2fcad747fcd2e961ebd1ec11a6"
+      },
+      "sequence": 2
+    }
+  ],
+  "observedFindingIds": [],
+  "verifiedFiles": [],
+  "recordedAt": "2026-10-25T12:50:37.821Z"
+}

@@ -20,10 +20,14 @@ started and running healthily at last measurement.
 | Speaker rename + persistence | ✅ (AC-5) |
 | Offset ±ms + remembered | ✅ (AC-6) |
 | Sidecar handshake (protocol v1) | ✅ whisperx=true, asr_only=true |
-| Real ASR run | ⏳ large-v3 + diarize + token on a 111-min Jitsi video, running (session 2) |
-| Diarization with HF token | ⏳ same run — result to be verified |
+| Real ASR run | ✅ large-v3 + diarize + token, 111-min Jitsi video: 5 real speakers (session 3) |
+| Diarization with HF token | ✅ pyannote proven live; gate + hub/torch compat fixed |
 | Cues button without subs | ✅ always visible, grayed out + hint (session 2) |
 | .app bundle | ✅ `dist/MyVideo.app` (unsigned, per mission scope) |
+| Phase-1 progress/duration/focus fixes | ✅ live ASR percentages (W4 proof), bar repaints, prefix preview, duration advice, focus after dialogs — active after restart |
+| Dialog crash + transcript persistence | ✅ session 3: async sheet dialogs (no nested runModal), transcript saved instantly as <video>.srt — active after restart |
+| Speaker merge (W2) | ✅ merge dropdown in editor, persisted in project file |
+| Cue text editing | ✅ click a line → inline edit → raw write-back to loaded file |
 | Fixture | ✅ `fixtures/fixture.mp4` (2m12, Xander+Ellen) + `fixture.srt` |
 
 ## Key decisions

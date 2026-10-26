@@ -2,12 +2,13 @@
 /target/
 /dist/
 
-# Local tool state (Mimosa security hook)
-/.mimosa/hook-state/
+# Local tool state (Mimosa security hook) — any depth
+.mimosa/
 
 # Python sidecar
 sidecar/.venv/
 sidecar/*.err
+__pycache__/
 
-# All local Mimosa tool state
-/.mimosa/
+# ZCode local state
+.zcode/
