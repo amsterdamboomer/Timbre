@@ -6,12 +6,32 @@ use crate::project::Project;
 use crate::settings::Settings;
 use eframe::egui;
 use player_core::{PlayState, Player};
+use std::future::Future;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::time::Instant;
 use subtitle::SubtitleDocument;
 
 pub const MEDIA_EXTS: &[&str] = &["mp4", "mov", "mkv", "webm", "avi", "mp3", "wav", "m4a"];
 pub const SUBTITLE_EXTS: &[&str] = &["srt", "vtt", "ass", "ssa"];
+
+/// Which native file dialog the user asked for. The dialog itself runs as
+/// an async sheet (rfd `AsyncFileDialog`) — the old synchronous dialogs ran
+/// a nested AppKit modal loop *inside* the egui frame, and any event macOS
+/// delivered during it (e.g. a mouse gesture) panicked winit re-entrantly
+/// and aborted the app (session-3 crash, SIGABRT).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DialogKind {
+    OpenMedia,
+    LoadSubs,
+    /// Export with the suggested (pre-filled) file name.
+    Export {
+        format: subtitle::SubtitleFormat,
+        file_name: String,
+    },
+}
+
+type DialogFuture = Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + 'static>>;
 
 /// Progress/status line for the running generation job.
 #[derive(Debug, Clone)]
@@ -42,6 +62,10 @@ pub struct MyVideoApp {
     /// Positive = subtitles appear later (ms; ASSUMPTIONS #12).
     pub offset_ms: i64,
     pub show_cue_editor: bool,
+    /// Index of the cue being text-edited in the cue editor (W-text).
+    pub editing_cue: Option<usize>,
+    /// Text edits not yet written back to the loaded subtitle file.
+    pub(crate) sub_dirty: bool,
 
     // Project + settings
     pub project: Option<Project>,
@@ -54,6 +78,10 @@ pub struct MyVideoApp {
     pub gen_queue: Vec<(String, String)>, // (job id, name)
     pub gen_note: Option<String>,         // last run result / fallback mode
     pub gen_error: Option<String>,
+
+    // Native file dialogs (async sheets — see DialogKind)
+    pub dialog_request: Option<DialogKind>,
+    dialog_future: Option<(DialogKind, DialogFuture)>,
 
     // Housekeeping
     last_autosave: Instant,
@@ -79,14 +107,18 @@ impl MyVideoApp {
             subs_visible: true,
             offset_ms: 0,
             show_cue_editor: false,
+            editing_cue: None,
+            sub_dirty: false,
             project: None,
             settings,
             show_settings: false,
-            gen: GenWorker::start(project_root),
+            gen: GenWorker::start(project_root.clone()),
             gen_progress: None,
             gen_queue: Vec::new(),
             gen_note: None,
             gen_error: None,
+            dialog_request: None,
+            dialog_future: None,
             last_autosave: Instant::now(),
         }
     }
@@ -112,14 +144,18 @@ impl MyVideoApp {
             subs_visible: true,
             offset_ms: 0,
             show_cue_editor: false,
+            editing_cue: None,
+            sub_dirty: false,
             project: None,
             settings,
             show_settings: false,
-            gen: GenWorker::start(project_root),
+            gen: GenWorker::start(project_root.clone()),
             gen_progress: None,
             gen_queue: Vec::new(),
             gen_note: None,
             gen_error: None,
+            dialog_request: None,
+            dialog_future: None,
             last_autosave: Instant::now(),
         }
     }
@@ -188,7 +224,8 @@ impl MyVideoApp {
     pub fn load_subtitles(&mut self, path: &std::path::Path) {
         match subtitle::load(path) {
             Ok(mut doc) => {
-                // Re-apply project speaker names (AC-5 persistence).
+                // Re-apply project speaker names (AC-5 persistence), then
+                // the recorded merges (W2): "Speaker 3 is also Rob".
                 if let Some(project) = &self.project {
                     let renames: Vec<(String, String)> = project
                         .speaker_names
@@ -198,12 +235,22 @@ impl MyVideoApp {
                     for (id, name) in renames {
                         doc.rename_speaker(&id, &name);
                     }
+                    for (source, target) in resolved_merges(&project.speaker_merges) {
+                        if let Err(e) = doc.merge_speakers(&source, &target) {
+                            // Ids drift between subtitle files (e.g. a
+                            // re-exported SRT slugs names into new ids);
+                            // stale merges are expected to no-op here.
+                            tracing::debug!("skipping stale merge {source}→{target}: {e}");
+                        }
+                    }
                 }
                 if let Some(project) = &mut self.project {
                     project.subtitle_path = Some(path.to_path_buf());
                 }
                 self.sub_path = Some(path.to_path_buf());
                 self.subs = Some(doc);
+                self.editing_cue = None;
+                self.sub_dirty = false;
                 self.error = None;
                 tracing::info!("loaded subtitles from {}", path.display());
             }
@@ -236,6 +283,40 @@ impl MyVideoApp {
         }
         if let Err(e) = project.save() {
             tracing::warn!("project save failed: {e:#}");
+        }
+        self.persist_loaded_subtitle();
+    }
+
+    /// Write cue text edits back to the loaded subtitle file (raw: no
+    /// offset — that's display-only — but with speaker prefixes re-applied,
+    /// matching what parsing stripped). Keeps the file the single source of
+    /// truth, so edits survive crashes like the transcript does.
+    pub fn persist_loaded_subtitle(&mut self) {
+        if !self.sub_dirty {
+            return;
+        }
+        let Some(path) = self.sub_path.clone() else {
+            return;
+        };
+        let Some(doc) = self.subs.clone() else {
+            return;
+        };
+        let format = match path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("vtt") => subtitle::SubtitleFormat::Vtt,
+            Some("ass" | "ssa") => subtitle::SubtitleFormat::Ass,
+            _ => subtitle::SubtitleFormat::Srt,
+        };
+        match subtitle::save_to_file(&doc, format, &self.settings.prefix_pattern, &path) {
+            Ok(()) => {
+                self.sub_dirty = false;
+                tracing::info!("subtitle edits saved to {}", path.display());
+            }
+            Err(e) => tracing::warn!("subtitle write-back failed: {e:#}"),
         }
     }
 
@@ -340,8 +421,35 @@ impl MyVideoApp {
                     });
                     // Attach to the media if it is the open one.
                     if self.media_path.as_deref() == Some(media_path.as_path()) {
+                        // Persist immediately: the transcript only existed in
+                        // memory, so the session-3 dialog crash threw away a
+                        // finished overnight run. The file is also the
+                        // auto-load source when the video is reopened.
+                        let base = media_path.with_extension("");
+                        let out = PathBuf::from(format!("{}.srt", base.display()));
+                        match subtitle::save_to_file(
+                            &doc,
+                            subtitle::SubtitleFormat::Srt,
+                            &self.settings.prefix_pattern,
+                            &out,
+                        ) {
+                            Ok(()) => {
+                                self.gen_note = Some(format!(
+                                    "{} — saved {}",
+                                    self.gen_note.clone().unwrap_or_else(|| "Done".into()),
+                                    out.display()
+                                ));
+                                self.sub_path = Some(out);
+                            }
+                            Err(e) => {
+                                tracing::warn!("transcript save failed: {e:#}");
+                                self.gen_error = Some(format!("could not save transcript: {e:#}"));
+                                self.sub_path = None; // unsaved document
+                            }
+                        }
                         self.subs = Some(doc);
-                        self.sub_path = None; // unsaved document
+                        self.editing_cue = None;
+                        self.sub_dirty = false;
                         self.show_cue_editor = true;
                         self.save_project_now();
                     } else {
@@ -372,10 +480,118 @@ impl MyVideoApp {
         }
     }
 
+    // ── Native file dialogs (async sheets, F-crash) ───────────────────────
+
+    /// Start the requested dialog once, poll the running future each frame,
+    /// and apply the result. Never blocks the UI thread with a nested
+    /// AppKit modal loop (which panicked winit re-entrantly — session-3
+    /// crash). While a dialog is open the UI keeps painting normally.
+    pub fn poll_dialogs(&mut self, ctx: &egui::Context) {
+        if let Some(kind) = self.dialog_request.take() {
+            let mut dialog = rfd::AsyncFileDialog::new();
+            if let DialogKind::Export { file_name, .. } = &kind {
+                dialog = dialog.set_file_name(file_name);
+            }
+            let dialog = match kind {
+                DialogKind::OpenMedia => dialog.add_filter("Media", MEDIA_EXTS),
+                DialogKind::LoadSubs => dialog.add_filter("Subtitles", SUBTITLE_EXTS),
+                DialogKind::Export { .. } => dialog,
+            };
+            // Unify both opaque future types behind one box.
+            async fn run(dialog: rfd::AsyncFileDialog, save: bool) -> Option<rfd::FileHandle> {
+                if save {
+                    dialog.save_file().await
+                } else {
+                    dialog.pick_file().await
+                }
+            }
+            let save = matches!(kind, DialogKind::Export { .. });
+            self.dialog_future = Some((kind, Box::pin(run(dialog, save))));
+        }
+        let Some((kind, future)) = &mut self.dialog_future else {
+            return;
+        };
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        match future.as_mut().poll(&mut cx) {
+            std::task::Poll::Ready(handle) => {
+                let (kind, handle) = (kind.clone(), handle);
+                self.dialog_future = None;
+                self.apply_dialog_result(kind, handle, ctx);
+            }
+            std::task::Poll::Pending => {
+                // Keep repainting so the future's callback can wake us.
+                ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            }
+        }
+    }
+
+    fn apply_dialog_result(
+        &mut self,
+        kind: DialogKind,
+        handle: Option<rfd::FileHandle>,
+        ctx: &egui::Context,
+    ) {
+        let Some(path) = handle.map(|h| h.path().to_path_buf()) else {
+            return; // user cancelled
+        };
+        match kind {
+            DialogKind::OpenMedia => {
+                self.playlist = vec![path.clone()];
+                self.playlist_index = 0;
+                self.open_file(path);
+            }
+            DialogKind::LoadSubs => self.load_subtitles(&path),
+            DialogKind::Export { format, .. } => {
+                let Some(doc) = &self.subs else {
+                    return;
+                };
+                let mut export_doc = doc.clone();
+                subtitle::apply_offset(&mut export_doc.cues, self.offset_ms);
+                match subtitle::save_to_file(
+                    &export_doc,
+                    format,
+                    &self.settings.prefix_pattern,
+                    &path,
+                ) {
+                    Ok(()) => {
+                        self.gen_note = Some(format!("exported {}", path.display()));
+                        if format == subtitle::SubtitleFormat::Srt {
+                            self.sub_path = Some(path.clone());
+                        }
+                    }
+                    Err(e) => self.gen_error = Some(format!("{e:#}")),
+                }
+            }
+        }
+        // The sheet takes and returns focus cleanly, but make sure the
+        // window is key again before the user touches the keyboard (F3).
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
+
     // ── Shortcuts (FR-6) ─────────────────────────────────────────────────
 
     pub fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         if ctx.egui_wants_keyboard_input() {
+            // Diagnostics (session-3: "cue editor doesn't open"): log every
+            // suppressed E press so a stuck-focus case shows in the log.
+            if ctx.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Key {
+                            key: egui::Key::E,
+                            pressed: true,
+                            ..
+                        }
+                    )
+                })
+            }) {
+                tracing::info!(
+                    "shortcut E suppressed — a widget holds keyboard focus \
+                     (text_edit_focused={})",
+                    ctx.text_edit_focused()
+                );
+            }
             return;
         }
         let keys: Vec<egui::Key> = ctx.input(|i| {
@@ -423,7 +639,13 @@ impl MyVideoApp {
                 egui::Key::S => self.nudge_offset(-50),
                 egui::Key::D => self.nudge_offset(50),
                 egui::Key::C => self.subs_visible = !self.subs_visible,
-                egui::Key::E => self.show_cue_editor = !self.show_cue_editor,
+                egui::Key::E => {
+                    tracing::info!(
+                        "shortcut E — toggling editor (was_open={})",
+                        self.show_cue_editor
+                    );
+                    self.show_cue_editor = !self.show_cue_editor;
+                }
                 _ => {}
             }
         }
@@ -454,6 +676,26 @@ impl MyVideoApp {
             .as_ref()
             .is_some_and(|p| p.state() == PlayState::Eof)
     }
+}
+
+/// Resolve recorded speaker merges to their final targets: `3→1, 4→3`
+/// becomes `3→1, 4→1`. Cycles (corrupt data) drop the offending entries
+/// rather than looping forever.
+fn resolved_merges(merges: &std::collections::BTreeMap<String, String>) -> Vec<(String, String)> {
+    merges
+        .keys()
+        .map(|source| {
+            let mut target = source.clone();
+            for _ in 0..merges.len() {
+                match merges.get(&target) {
+                    Some(next) => target = next.clone(),
+                    None => break,
+                }
+            }
+            (source.clone(), target)
+        })
+        .filter(|(source, target)| source != target)
+        .collect()
 }
 
 fn open_player(path: PathBuf) -> anyhow::Result<Player> {
@@ -518,7 +760,14 @@ impl eframe::App for MyVideoApp {
         crate::ui::handle_dropped_files(self, &ctx);
         self.handle_shortcuts(&ctx);
         self.pump_generation();
+        self.poll_dialogs(&ctx);
         self.autosave_tick();
+
+        // Keep the progress bar live even when the video is paused and the
+        // mouse is idle — worker events only surface on a repaint.
+        if self.gen_progress.is_some() || !self.gen_queue.is_empty() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        }
 
         if self.eof() && self.playlist_index + 1 < self.playlist.len() {
             self.play_next();
@@ -556,5 +805,101 @@ mod tests {
         } else {
             eprintln!("skipping: sidecar not present relative to {root:?}");
         }
+    }
+
+    #[test]
+    fn resolved_merges_follow_chains_and_break_cycles() {
+        let mut merges = std::collections::BTreeMap::new();
+        merges.insert("3".to_string(), "1".to_string());
+        merges.insert("4".to_string(), "3".to_string());
+        let out = resolved_merges(&merges);
+        assert!(out.contains(&("3".to_string(), "1".to_string())));
+        assert!(
+            out.contains(&("4".to_string(), "1".to_string())),
+            "chain 4→3→1 resolves to 4→1"
+        );
+
+        // A cycle is cut instead of looping: a→b→a yields no usable merges.
+        let mut cycle = std::collections::BTreeMap::new();
+        cycle.insert("a".to_string(), "b".to_string());
+        cycle.insert("b".to_string(), "a".to_string());
+        assert!(resolved_merges(&cycle).is_empty());
+    }
+
+    #[test]
+    fn load_subtitles_applies_recorded_merges() {
+        let ctx = egui::Context::default();
+        let mut app = MyVideoApp::for_tests(&ctx);
+
+        // An SRT like the auto-saved one: two speakers, prefixes baked in.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let srt = dir.path().join("v.srt");
+        std::fs::write(
+            &srt,
+            "1\n00:00:00,000 --> 00:00:01,000\n[Rob]: hallo\n\n\
+             2\n00:00:01,000 --> 00:00:02,000\n[Speaker 3]: hoi\n",
+        )
+        .expect("write srt");
+
+        // The project records that Speaker 3 is also Rob.
+        let mut project = Project::for_media(&dir.path().join("v.mp4"));
+        project
+            .speaker_merges
+            .insert("spk_speaker_3".into(), "spk_rob".into());
+        app.project = Some(project);
+
+        app.load_subtitles(&srt);
+        let doc = app.subs.clone().expect("doc loaded");
+        assert!(
+            doc.speakers.iter().all(|s| s.name != "Speaker 3"),
+            "merged speaker gone from registry: {:?}",
+            doc.speakers
+        );
+        assert!(doc
+            .cues
+            .iter()
+            .all(|c| c.speaker_name.as_deref() == Some("Rob")));
+        let colors: Vec<_> = doc.cues.iter().map(|c| doc.cue_color(c)).collect();
+        assert_eq!(colors[0], colors[1], "both cues share Rob's color");
+    }
+
+    /// Cue text edits are written back to the loaded subtitle file raw:
+    /// prefixes re-applied, but NO display offset baked into the timings.
+    #[test]
+    fn text_edits_write_back_without_offset() {
+        let ctx = egui::Context::default();
+        let mut app = MyVideoApp::for_tests(&ctx);
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let srt = dir.path().join("v.srt");
+        std::fs::write(
+            &srt,
+            "1\n00:00:10,000 --> 00:00:12,000\n[Rob]: homo-automation\n",
+        )
+        .expect("write srt");
+
+        let mut project = Project::for_media(&dir.path().join("v.mp4"));
+        project.subtitle_offset_ms = 500; // display-only; must NOT hit the file
+        app.project = Some(project);
+        app.load_subtitles(&srt);
+        app.offset_ms = 500;
+
+        // Simulate the editor's text change + dirty flag.
+        if let Some(doc) = &mut app.subs {
+            doc.cues[0].text = "home-automation".into();
+        }
+        app.sub_dirty = true;
+        app.save_project_now();
+
+        let written = std::fs::read_to_string(&srt).expect("read back");
+        assert!(
+            written.contains("[Rob]: home-automation"),
+            "edited text with prefix written: {written}"
+        );
+        assert!(
+            written.contains("00:00:10,000"),
+            "timings stay raw (no offset baked): {written}"
+        );
+        assert!(!app.sub_dirty, "dirty flag cleared after write-back");
     }
 }

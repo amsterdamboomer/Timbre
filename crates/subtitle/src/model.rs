@@ -141,6 +141,33 @@ impl SubtitleDocument {
         self.speakers = speakers;
     }
 
+    /// Merge `source_id` into `target_id` (W2): one real person detected as
+    /// two speakers. Every cue of the source becomes the target's; the
+    /// source disappears from the registry so the target's color wins
+    /// everywhere. Returns an error for unknown ids or source == target.
+    pub fn merge_speakers(&mut self, source_id: &str, target_id: &str) -> anyhow::Result<()> {
+        if source_id == target_id {
+            anyhow::bail!("cannot merge a speaker into itself");
+        }
+        let target = self
+            .speakers
+            .iter()
+            .find(|s| s.id == target_id)
+            .ok_or_else(|| anyhow::anyhow!("unknown speaker {target_id}"))?
+            .clone();
+        if !self.speakers.iter().any(|s| s.id == source_id) {
+            anyhow::bail!("unknown speaker {source_id}");
+        }
+        for cue in &mut self.cues {
+            if cue.speaker_id.as_deref() == Some(source_id) {
+                cue.speaker_id = Some(target_id.to_string());
+                cue.speaker_name = Some(target.name.clone());
+            }
+        }
+        self.speakers.retain(|s| s.id != source_id);
+        Ok(())
+    }
+
     /// Effective color for a cue's speaker (ASS style wins, FR-3).
     pub fn cue_color(&self, cue: &Cue) -> [u8; 3] {
         if let Some(id) = &cue.speaker_id {
@@ -203,5 +230,40 @@ mod tests {
         assert_eq!(json["speaker_id"], "spk_1");
         assert_eq!(json["speaker_name"], "Jan");
         assert_eq!(json["confidence"], 0.9);
+    }
+
+    #[test]
+    fn merge_moves_cues_and_unifies_color() {
+        let mut doc = SubtitleDocument::new();
+        let rob = doc.ensure_speaker("SPEAKER_00", "Rob");
+        let extra = doc.ensure_speaker("SPEAKER_01", "Speaker 2");
+        for (sid, n) in [(rob.clone(), 2), (extra.clone(), 1)] {
+            for i in 0..n {
+                let mut cue = Cue::new(i as f64, i as f64 + 1.0, "hi");
+                cue.speaker_id = Some(sid.clone());
+                cue.speaker_name = Some(if sid == rob { "Rob" } else { "Speaker 2" }.into());
+                doc.cues.push(cue);
+            }
+        }
+        let rob_color = doc.cue_color(&doc.cues[0]);
+
+        doc.merge_speakers(&extra, &rob).expect("merge");
+
+        // All cues now belong to the target with its name…
+        assert!(doc
+            .cues
+            .iter()
+            .all(|c| c.speaker_id.as_deref() == Some(rob.as_str())
+                && c.speaker_name.as_deref() == Some("Rob")));
+        // …the source vanished from the registry…
+        assert!(doc.speakers.iter().all(|s| s.id != extra));
+        assert_eq!(doc.speakers.len(), 1);
+        // …and the color is the target's everywhere.
+        assert!(doc.cues.iter().all(|c| doc.cue_color(c) == rob_color));
+
+        // Bad merges are rejected without changing anything.
+        assert!(doc.merge_speakers(&rob, &rob).is_err());
+        assert!(doc.merge_speakers("nope", &rob).is_err());
+        assert_eq!(doc.speakers.len(), 1);
     }
 }
