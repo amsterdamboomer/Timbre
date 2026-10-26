@@ -223,7 +223,25 @@ opnieuw uit en vervangt de oude).
   ups in `branding/mark/`. Om te schakelen: `python3
   scripts/make_brand.py` na de gekozen variant aan te hebben geduid en
   de display-strings aan te passen.
-- **Open, op Patrick's verzoek**: (a) het `.icns`-icoon in
-  `Timbre.app` zetten — logo `branding/mark/timbre-icon.svg` is
-  klaar; (b) eventuele brainfusion-landing `/timbre` met
-  `timbre-hero.svg` inline (net als Pentecost op `/mychat`).
+- **Icoon + landing (vervolg, zelfde dag)**: beide gedaan.
+  - **Icoon** (commit `eb23247`): `scripts/make_icon.sh` zet
+    `timbre-icon.svg` → `Timbre.iconset` (10 maten + @2x) → `Timbre.icns`,
+    en `make_app_bundle.sh` injecteert `CFBundleIconFile` +
+    `Contents/Resources/Timbre.icns` (graceful als qlmanage afwezig).
+    Gegenereerde icon-binaries + `sessie/` zijn gitignored (git = code, geen
+    data; herlaatbaar via het script).
+  - **Landing `/timbre`** (commit `692c160`): eigen hero (3 spreker-
+    gestileerde ondertitels + waveform + "now-speaking"-dot) + copy (Waarom
+    / Hoe werkt / Lokaal-privacy / Status / Platformen), pentecost-stijl,
+    in `branding/timbre-landing.html`. **Publiceerd op brainfusion.nl** (WP
+    via `wp post create`, pbfs2): **pagin-ID 872, slug `timbre`, live HTTP
+    200**, in de site-thema getoond (verifieerd met de headless-Chrome-
+    screenshot `branding/renders/timbre-live-2026-10-26.png`). **Status op
+    de pagina = eerlijk "in ontwikkeling"**, CTA "Vroege toegang →" naar
+    `/contact/?dienst=Timbre` (pag. 125). **Rolback**: `wp post delete 872
+    --force` + WP-DB-backup `/root/bfwp-db-pre-timbre-20261026-220626.sql`
+    op pbfs2. **Nog níet in de nav-menu** (bewust; menu-item is een aparte
+    act op een live site — op verzoek).
+- **Open, op Patrick's verzoek**: (1) `/timbre` in de **nav-menu** zetten;
+  (2) **publieke Linux-build** beschikbaar; (3) **publieke Mac-download**
+  (nu is de app een ongetekende `.app` in de project-`dist/`).

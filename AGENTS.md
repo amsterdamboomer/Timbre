@@ -33,8 +33,24 @@ harness/project-documentatie (Nederlands).
   herbouwd + geverifieerd. **Intern** `myvideo`-namen (binary/thread/data/
   `.myvideo.json`/`/opt/myvideo`) blijven — geen orphan (parallel aan
   MyChat achter Pentecost). Tests + clippy groen. **Open (op verzoek):**
-  `.icns`-icoon in de `.app` (logo `branding/mark/timbre-icon.svg` is
-  klaar) + eventuele brainfusion-landing `/timbre` met `timbre-hero.svg`.
+  `.icns`-icoon in de `.app` + brainfusion-landing `/timbre` = **beide gedaan**.
+- **Icoon (commit `eb23247`)**: `scripts/make_icon.sh` zet `timbre-icon.svg` →
+  `Timbre.iconset` (10 maten + @2x) → `Timbre.icns`, en `make_app_bundle.sh`
+  injecteert `CFBundleIconFile` + `Contents/Resources/Timbre.icns` (graceful
+  als qlmanage afwezig). Gegenereerde icon-binaries + `sessie/` zijn gitignored
+  (git = code, geen data; herlaatbaar via het script).
+- **Landing `/timbre` (commit `692c160`)**: eigen hero (3 spreker-gestileerde
+  ondertitels + waveform + "now-speaking"-dot) + copy (Waarom / Hoe werkt /
+  Lokaal-privacy / Status / Platformen), pentecost-stijl, `branding/timbre-
+  landing.html`. **Publiceerd op brainfusion.nl** (WP via `wp post create`,
+  pbfs2) — **pagina-ID 872, slug `timbre`, live HTTP 200**, in de site-thema
+  getoond (verifieerd met headless-Chrome-screenshot `branding/renders/timbre-
+  live-2026-10-26.png`). Rolback: `wp post delete 872 --force` + WP-DB-backup
+  `/root/bfwp-db-pre-timbre-20261026-220626.sql` op pbfs2. **Status op de
+  pagina = eerlijk "in ontwikkeling"**, CTA "Vroege toegang →" naar
+  `/contact/?dienst=Timbre` (pag. 125). Nog niet in de nav-menu (bewust;
+  menu-item is een aparte act — op verzoek). **Open (op verzoek):** `/timbre`
+  in de nav-menu; publieke Linux-build + publieke Mac-download.
 
 **2026-10-26 (sessie 4) — fase A: Linux-port + packages; fase B: video-maker.**
 
