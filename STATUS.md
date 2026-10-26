@@ -20,10 +20,14 @@ lopen bij laatste meting.
 | Sprekers hernoemen + persistentie | ✅ (AC-5) |
 | Offset ±ms + herinneren | ✅ (AC-6) |
 | Sidecar handshake (protocol v1) | ✅ whisperx=true, asr_only=true |
-| Echte ASR-run | ⏳ large-v3 + diarize + token op 111 min Jitsi-video, loopt (sessie 2) |
-| Diarization met HF-token | ⏳ zelfde run — resultaat nog te verifiëren |
+| Echte ASR-run | ✅ large-v3 + diarize + token, 111 min Jitsi-video: 5 echte sprekers (sessie 3) |
+| Diarization met HF-token | ✅ pyannote live bewezen; gate + hub/torch-compat gefixt |
 | Cue-editor-knop zonder subs | ✅ altijd zichtbaar, grijs uitgeschakeld + hint (sessie 2) |
 | .app-bundle | ✅ `dist/MyVideo.app` (unsigned, per missie scope) |
+| Voortgang/duur/focus-fixes fase 1 | ✅ ASR-percentages live (W4-bewijs), balk hertekent, prefix-preview, duur-advies, focus na dialogen — actief na herstart |
+| Dialog-crash + transcript-persistentie | ✅ sessie 3: async sheet-dialogen (geen nested runModal), transcript direct als <video>.srt — actief na herstart |
+| Sprekers samenvoegen (W2) | ✅ merge-dropdown in editor, persistent in projectbestand |
+| Cue-tekst bewerken | ✅ klik op regel → inline edit → raw write-back naar geladen bestand |
 | Fixture | ✅ `fixtures/fixture.mp4` (2m12, Xander+Ellen) + `fixture.srt` |
 
 ## Belangrijkste beslissingen

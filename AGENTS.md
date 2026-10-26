@@ -7,7 +7,26 @@ dit bestand en STATUS.md zijn harness/project-documentatie (Nederlands).
 
 ## Laatste sessie
 
-**2026-10-25 (sessie 2, avond) — cue-editor "reageert niet": diagnose + fix.**
+**2026-10-26 (sessie 3) — diarization live bewezen + merge + tekstbewerking.**
+
+- **Diarization volledig werkend en bewezen**: grote run (large-v3 + diarize
+  + token) op de 111-min Jitsi-video leverde 5 echte sprekers; sidecar
+  3 compat-fixes (hf_hub-rename ook in pyannote.audio.core.model, torch 2.6
+  safe-globals allowlist, gate-acceptatie door Patrick). Open punt 2 afgerond.
+- **Crash-fix (SIGABRT bij native dialoog)**: synchrone rfd-dialogen lieten
+  winit re-entrant panicken; alle dialogen nu async sheets + transcript
+  wordt direct na genereren als `<video>.srt` op schijf gezet (crash-proof;
+  de verloren overnightrun was hiervan het slachtoffer).
+- **Fase 1 fixes**: live ASR-percentages (15→50), balk hertekent zelf,
+  prefix-preview in Settings, duur-advies bij Generate.
+- **W2 sprekers samenvoegen**: dropdown per spreker ("merge into…"),
+  merges persistent in projectbestand (transitief, cyclus-veilig), kleur
+  van doelspreker wint. **Cue-tekst bewerken**: klik op regel → inline
+  veld → raw write-back naar geladen bestand (≤5 s, geen offset gebakken).
+  **Cue-editor is nu een zwevend venster** (paneel-quirk werkt eruit).
+- 72 tests groen, clippy schoon. Zie `docs/sessies/2026-10-26.md`.
+
+### Sessie 2 (2026-10-25, avond) — cue-editor diagnose + fix, fase 1, diarization-reparatie.
 
 - **Diagnose** met nieuwe headless egui-testharness (`MyVideoApp::for_tests`
   in app.rs + UI-tests in ui.rs; echte app-code via `ctx.run_ui` met
@@ -29,6 +48,11 @@ dit bestand en STATUS.md zijn harness/project-documentatie (Nederlands).
   `{name}:  Rob , Patrick` — instructie gegeven om via de preset-knop in
   Settings te herstellen (extern geen settings.json aangeraakt; het patroon
   beïnvloedt de lopende transcriptie niet).
+- **Fase 1 (zelfde avond)**: F1 sidecar zendt echte ASR-percentages
+  (15→50) + F2 live voortgangsbalk + F4 prefix-preview in Settings + F5
+  duur-advies bij Generate + F3 vensterfocus na dialogen. W4-bewijs:
+  E2E small-run op fixture offline gelukt (27 NL-segmenten, progress loopt
+  door). 63 tests groen. Fixpas 2 (W1/W2) wacht op resultaat grote run.
 - Zie `docs/sessies/2026-10-25-2.md`.
 
 ### Sessie 1 (2026-10-25) — volledige missie M1–M5 uitgevoerd, app werkt.
@@ -60,13 +84,11 @@ dit bestand en STATUS.md zijn harness/project-documentatie (Nederlands).
 
 ### Open punten
 
-1. **E2E-ASR-bewijs**: eerste echte transcribe-run loopt nu (sessie 2,
-   large-v3 + diarize + token op 111 min Jitsi-video) — afwachten of de run
-   netjes Finished aflevert en de cue-editor auto-opent met sprekers;
-   daarna korter fixture-bewijs met `small` + `HF_HUB_OFFLINE=1` als
-   snelle variant.
-2. **Diarization met token**: wordt live getest in de lopende run (punt 1);
-   resultaat (SPEAKER_00/01 → hernoemen naar Rob/Patrick) nog te verifiëren.
+1. **E2E-ASR-bewijs**: ✅ afgerond — echte run (large-v3 + diarize) op
+   111 min Jitsi-video voltooid met 5 echte sprekers; fixture-bewijs met
+   `small` + `HF_HUB_OFFLINE=1` ook binnen (W4, sessie 2).
+2. **Diarization met token**: ✅ afgerond — pyannote draait live (5
+   sprekers), merges/hernoemingen verifieert Patrick in de praktijk.
 3. **Security-hook (Mimosa)**: schrijfrecht in dit project verloopt via
    Write/Edit; process-spawning uitsluitend met letterlijk programmanaam +
    `augmented_path()` (patroon vastgelegd in de

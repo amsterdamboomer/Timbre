@@ -9,3 +9,6 @@
 sidecar/.venv/
 sidecar/*.err
 __pycache__/
+
+# ZCode local state
+.zcode/
