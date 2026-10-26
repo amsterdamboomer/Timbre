@@ -57,6 +57,9 @@ pub fn layout(app: &mut MyVideoApp, ui: &mut egui::Ui, ctx: &egui::Context) {
     if app.show_settings {
         settings_window(app, ctx);
     }
+    if app.show_render_dialog {
+        render_window(app, ctx);
+    }
 }
 
 // ── Drag & drop (FR-2/FR-6) ───────────────────────────────────────────────
@@ -255,6 +258,9 @@ fn controls(app: &mut MyVideoApp, ui: &mut egui::Ui, ctx: &egui::Context) {
         }
         if ui.button("⚙ Settings").clicked() {
             app.show_settings = true;
+        }
+        if ui.button("🎬 Video…").clicked() {
+            app.show_render_dialog = true;
         }
         // Always visible (discoverability): grayed out until subtitles are
         // loaded — the E shortcut still opens the (empty) editor. The ✓
@@ -777,6 +783,30 @@ fn settings_window(app: &mut MyVideoApp, ctx: &egui::Context) {
             ui.checkbox(&mut app.settings.diarize, "Run speaker diarization");
 
             ui.separator();
+            ui.label("Sidecar folder (Generate subtitles)");
+            ui.horizontal(|ui| {
+                let current = app
+                    .settings
+                    .sidecar_root
+                    .clone()
+                    .map(|p| p.display().to_string())
+                    .unwrap_or_else(|| "(dev checkout — auto)".to_string());
+                ui.add(
+                    egui::Label::new(egui::RichText::new(current).weak())
+                        .truncate()
+                        .sense(egui::Sense::hover()),
+                );
+                if ui.button("Choose…").clicked() {
+                    app.dialog_request = Some(crate::app::DialogKind::PickSidecarRoot);
+                }
+            });
+            ui.small(
+                "Folder that contains sidecar/transcribe.py — set this when \
+                 running an installed app (AppImage/.app) so Generate works \
+                 without the dev checkout.",
+            );
+
+            ui.separator();
             ui.label(
                 "Speaker prefix pattern — {name} = placeholder for the \
                  speaker's name (applied to display and exports)",
@@ -820,6 +850,167 @@ fn settings_window(app: &mut MyVideoApp, ctx: &egui::Context) {
             }
         });
     app.show_settings = open && !save_clicked;
+}
+
+// ── Video maker window (phase B) ──────────────────────────────────────────
+
+fn backing_label(b: media_tools::render::BackingStyle) -> &'static str {
+    match b {
+        media_tools::render::BackingStyle::None => "None",
+        media_tools::render::BackingStyle::Banner => "Black banner (band under the text)",
+        media_tools::render::BackingStyle::Plate => "Black plate (box per line)",
+    }
+}
+
+fn fit_label(f: media_tools::render::FitMode) -> &'static str {
+    match f {
+        media_tools::render::FitMode::Contain => "Contain (letterbox)",
+        media_tools::render::FitMode::Cover => "Cover (crop)",
+    }
+}
+
+fn path_label(p: &Option<std::path::PathBuf>) -> String {
+    p.as_ref()
+        .and_then(|p| p.file_name())
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "none".into())
+}
+
+fn render_window(app: &mut MyVideoApp, ctx: &egui::Context) {
+    use media_tools::render::{BackingStyle, FitMode};
+    let mut open = app.show_render_dialog;
+    egui::Window::new("Make video")
+        .open(&mut open)
+        .default_width(460.0)
+        .show(ctx, |ui| {
+            ui.label("Compose audio + a background image + the loaded subtitles into an mp4.");
+
+            ui.horizontal(|ui| {
+                ui.label("Audio:");
+                ui.add(
+                    egui::Label::new(egui::RichText::new(path_label(&app.render_audio)).weak())
+                        .truncate()
+                        .sense(egui::Sense::hover()),
+                );
+                if ui.button("Choose…").clicked() {
+                    app.dialog_request = Some(crate::app::DialogKind::PickAudio);
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Image:");
+                ui.add(
+                    egui::Label::new(egui::RichText::new(path_label(&app.render_image)).weak())
+                        .truncate()
+                        .sense(egui::Sense::hover()),
+                );
+                if ui.button("Choose…").clicked() {
+                    app.dialog_request = Some(crate::app::DialogKind::PickImage);
+                }
+            });
+
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("Subtitle backing:");
+                egui::ComboBox::from_id_salt("render_backing")
+                    .selected_text(backing_label(app.render_backing))
+                    .show_ui(ui, |ui| {
+                        for b in [
+                            BackingStyle::Plate,
+                            BackingStyle::Banner,
+                            BackingStyle::None,
+                        ] {
+                            if ui
+                                .selectable_label(app.render_backing == b, backing_label(b))
+                                .clicked()
+                            {
+                                app.render_backing = b;
+                            }
+                        }
+                    });
+            });
+            ui.small(
+                "Plate = opaque black box behind every line; banner = \
+                 semi-transparent band across the bottom.",
+            );
+
+            ui.horizontal(|ui| {
+                ui.label("Background fit:");
+                egui::ComboBox::from_id_salt("render_fit")
+                    .selected_text(fit_label(app.render_fit))
+                    .show_ui(ui, |ui| {
+                        for f in [FitMode::Cover, FitMode::Contain] {
+                            if ui
+                                .selectable_label(app.render_fit == f, fit_label(f))
+                                .clicked()
+                            {
+                                app.render_fit = f;
+                            }
+                        }
+                    });
+                ui.label("Resolution:");
+                egui::ComboBox::from_id_salt("render_res")
+                    .selected_text(if app.render_hd {
+                        "1920 × 1080"
+                    } else {
+                        "1280 × 720"
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut app.render_hd, false, "1280 × 720");
+                        ui.selectable_value(&mut app.render_hd, true, "1920 × 1080");
+                    });
+            });
+
+            if app.render_audio.is_some() && app.render_audio_duration > 0.0 {
+                let dur = app.render_audio_duration;
+                let mut trim = app.render_trim;
+                ui.add(egui::Slider::new(&mut trim.0, 0.0..=dur).text("start"));
+                ui.add(egui::Slider::new(&mut trim.1, 0.0..=dur).text("end"));
+                if trim.1 <= trim.0 {
+                    trim.1 = dur;
+                }
+                app.render_trim = trim;
+                ui.small(format!(
+                    "Trim: {} → {} of {}",
+                    fmt_time(trim.0),
+                    fmt_time(trim.1),
+                    fmt_time(dur)
+                ));
+            }
+
+            ui.separator();
+            let ready = app.render_audio.is_some()
+                && app.render_image.is_some()
+                && app.subs.is_some()
+                && app.render.is_none();
+            if app.subs.is_none() {
+                ui.small("Load subtitles first (Load subs… / ✨ Generate).");
+            }
+            let render_resp = ui.add_enabled(ready, egui::Button::new("Render mp4"));
+            if render_resp.clicked() {
+                let stem = app
+                    .render_audio
+                    .as_ref()
+                    .and_then(|p| p.file_stem())
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "myvideo".into());
+                app.dialog_request = Some(crate::app::DialogKind::PickRenderOutput {
+                    file_name: format!("{stem}.mp4"),
+                });
+            }
+
+            if let Some(percent) = app.render_progress {
+                ui.add(egui::ProgressBar::new(f32::from(percent) / 100.0).show_percentage());
+                if ui.button("Cancel").clicked() {
+                    if let Some(worker) = &app.render {
+                        worker.cancel();
+                    }
+                }
+            }
+            if let Some(note) = &app.render_note {
+                ui.small(note);
+            }
+        });
+    app.show_render_dialog = open;
 }
 
 fn icon_ok(is_error: &Option<String>) -> &'static str {

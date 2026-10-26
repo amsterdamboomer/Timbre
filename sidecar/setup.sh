@@ -14,7 +14,11 @@ VENV=".venv"
 need() { command -v "$1" >/dev/null 2>&1; }
 
 if ! need uv; then
-    echo "uv is missing — install it with: brew install uv" >&2
+    case "$(uname -s)" in
+        Darwin) echo "uv is missing — install it with: brew install uv" >&2 ;;
+        Linux)  echo "uv is missing — install it via your package manager or the official installer (https://docs.astral.sh/uv/getting-started/installation/)" >&2 ;;
+        *)      echo "uv is missing — install it from https://docs.astral.sh/uv/" >&2 ;;
+    esac
     exit 1
 fi
 
@@ -26,7 +30,9 @@ uv venv --python "$PY" "$VENV" >/dev/null 2>&1 || uv venv "$VENV" >/dev/null 2>&
 
 echo "· installing pinned dependencies (whisperx + faster-whisper)…"
 # torch/torchaudio pinned: whisperx 3.3.1 breaks against torchaudio ≥2.7
-# (AudioMetaData removal) — 2.6.0 is the verified combo on macOS arm64.
+# (AudioMetaData removal) — 2.6.0 is the verified combo on macOS arm64;
+# official Linux wheels exist for x86_64 + aarch64 (verified live on first
+# Linux run — the faster-whisper fallback covers any surprise).
 if uv pip install --python "$VENV/bin/python" -r <(printf '%s\n' \
         "torch==2.6.0" "torchaudio==2.6.0" "matplotlib" \
         "whisperx==3.3.1" "faster-whisper==1.1.0") 2>setup-full.err; then

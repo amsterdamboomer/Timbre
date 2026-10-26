@@ -1,13 +1,66 @@
 # AGENTS.md — MyVideo
 
-**Project**: MyVideo — macOS-videospeler met spreker-gelabelde ondertitels
-(Rust/egui + Python-ASR-sidecar), gebouwd volgens de missie in de eerste
-sessie (2026-10-25). Engels is de taal van app-UI en missiedocumenten;
-dit bestand en STATUS.md zijn harness/project-documentatie (Nederlands).
+**Project**: MyVideo — videospeler met spreker-gelabelde ondertitels voor
+macOS (Apple Silicon) en Linux (Rust/egui + Python-ASR-sidecar), gebouwd
+volgens de missie in de eerste sessie (2026-10-25). Engels is de taal van
+app-UI en missiedocumenten; dit bestand en STATUS.md zijn
+harness/project-documentatie (Nederlands).
 
 ## Laatste sessie
 
-**2026-10-26 (sessie 3) — diarization live bewezen + merge + tekstbewerking.**
+**2026-10-26 (sessie 5) — merknaam + logo-voorstel (pentecost-premisse); wacht op Patrick.**
+
+- Opgave: MyVideo = intern projectnaam; Patrick wilde een **publieke merknaam
+  + logo**, in de *pentecost-*traditie (naam met betekenis; zuster-logo van
+  MyChat's *Pentecost* op `brainfusion.nl/mychat`).
+- 3 richtingen na **onderzoek** (inkomings-check): **TIMBRE** 🥇 ("de
+  luidkleur die een stem uniek maakt" = de app-signatuur *elke spreker zijn
+  eigen kleur*), **SHEMA** (Hebreeuws "Hoor" / „Hoor, o Israël" — diepste
+  parallel, maar heilig-gebed-bagage), **VOX** (Latijn „stem" — meest
+  minimalistisch, maar generiek).
+- **Logo** in de etcho-stijl (donker `#1a1d3a`→`#101226`, `#2e3160` rand,
+  Montserrat 600 + italic `#9aa3c7`). **Timbre-mark = de app's eigen
+  Okabe-Ito-palet** (`crates/subtitle/src/palette.rs`, 7 per-spreker-kleuren)
+  als audio-vooruitloper — het logo is „een stukje van wat de app toont".
+- Generator: `scripts/make_brand.py` (emblem + icon + hero + twee
+  runner-ups). Assets: `branding/mark/*.svg`, previews `branding/renders/`,
+  volledige rationale: `docs/naam-logo-voorstel-2026-10-26.md`.
+- **Status = vóorstel, nog niet in gebruik.** Code-naam `MyVideo` blijft
+  (net als MyChat achter Pentecost); herlabel is beperkt tot de
+  gebruiker-zichtbare laag (venstertitel/.app/landing) — **op Patrick's
+  akkoord**. Open: welke naam + of/wanneer herlabelen (§ merk-doc).
+
+**2026-10-26 (sessie 4) — fase A: Linux-port + packages; fase B: video-maker.**
+
+- **Fase A (Linux)**: code-side port gereed — `-hwaccel videotoolbox` nu
+  per-OS gegated (Linux: CPU + waarschuwing), ffmpeg-hint in foutmeldingen
+  OS-afhankelijk, sidecar-foutmelding noemt het echte (XDG-)logpad,
+  `setup.sh` cross-platform uv-hint. eframe linkt X11+Wayland al; cpal heeft
+  ALSA + wall-clock-fallback. Settings → **Sidecar folder**: geïnstalleerde
+  apps (AppImage/.app) wijzen naar een map met `sidecar/transcribe.py`;
+  `workspace_root()` eert de override (getest), gen-worker herstart direct.
+- **Fase A (packages)**: `scripts/make_dmg.sh` → `dist/MyVideo-0.1.0-arm64.dmg`;
+  `scripts/make_appimage.sh` (draait op de Linux-machine; linuxdeploy,
+  bewust niet-hermetisch). `docs/INSTALL-LINUX.md` + `-EN` (Ubuntu/Debian/
+  Arch, x86_64+aarch64). **Silicon-only besluit**: geen Intel-Mac-pad
+  (torch ≥ 2.3 heeft geen macOS-x86-wheels). Linux-verify op echte machine
+  is nog open.
+- **Fase B (video-maker)**: 🎬 Video…-dialoog — audio + achtergrondafbeelding
+  + geladen cues → mp4 (libx264/aac, `-shortest`), backing-stijlen **plate**
+  (ondoorzichtig zwart plaatje per regel), **banner** (semi-transparante
+  balk onderin) of **none**, 720p/1080p, fit cover/contain, audio-trim,
+  voortgangsbalk + annuleren (kill-pad getest).
+- **Belangrijkste vondst**: Homebrew-ffmpeg 8.x heeft géén libass/freetype
+  meer (`ass`/`drawtext` bestaan niet) — ondertiteltekst wordt daarom in
+  Rust gegerasterd (`media-tools::textstrip`, ab_glyph + png; al transitief
+  in de boom via egui) en per cue met `overlay`+`enable` ingebrand.
+  E2E-bewijs tegen exact deze kale build. ASS-plate-serializer blijft
+  beschikbaar (`subtitle::serialize_ass_plate`).
+- 87 tests groen, clippy `-D warnings` schoon, release + .app + DMG
+  gebouwd. Nieuwe deps gemeld aan Patrick (ab_glyph, png, dirs).
+  Zie `docs/sessies/2026-10-26-2.md`.
+
+### Sessie 3 (2026-10-26, ochtend) — diarization live bewezen + merge + tekstbewerking.
 
 - **Diarization volledig werkend en bewezen**: grote run (large-v3 + diarize
   + token) op de 111-min Jitsi-video leverde 5 echte sprekers; sidecar
@@ -94,8 +147,15 @@ dit bestand en STATUS.md zijn harness/project-documentatie (Nederlands).
    `augmented_path()` (patroon vastgelegd in de
    myvideo-build-run-skill). Full-scan opnieuw draaien voor een
    "veilig"-oordeel (hook adviseert; zie `docs/TOOLING-SETUP.md`).
-4. Hardware-decode (`MYVIDEO_HWACCEL=1`) en Intel-Mac-build alleen
-   gecompileerd/getest op arm64 — bouwt identiek (geen arch-specifieke code).
+4. **Platform-besluit (sessie 4)**: Apple-Silicon-only — geen Intel-Mac-pad
+   (ASR-stack heeft geen macOS-x86-wheels). `MYVIDEO_HWACCEL=1` is
+   macOS-only (VideoToolbox); Linux decodeert op CPU met log-waarschuwing.
+5. **Linux-verify (fase A)**: `scripts/make_appimage.sh` draaien op een
+   echte Ubuntu/Debian/Arch-machine (build + smoke: venster, dialoogn,
+   audio, AppImage-start); sidecar-setup live verifiëren (torch 2.6 op
+   Linux). Bevestiging via Patrick.
+6. **Video-maker visuele acceptatie (fase B)**: Patrick beoordeelt look &
+   feel van plate/banner/none, 720p/1080p en trim in de praktijk.
 
 ## Configuratie
 

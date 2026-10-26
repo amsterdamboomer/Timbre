@@ -114,7 +114,8 @@ fn ac3_vtt_and_ass_variants_load() {
     }
 
     // ASS export carries per-speaker styles with distinct colors (FR-5).
-    let ass = subtitle::serializers::ass::serialize(&doc, "{name}: ", Some((640, 360))).unwrap();
+    let ass =
+        subtitle::serializers::ass::serialize(&doc, "{name}: ", Some((640, 360)), false).unwrap();
     assert!(
         ass.contains("Style: Speaker:Jan,"),
         "per-speaker style rows"

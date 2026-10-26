@@ -9,6 +9,8 @@
 
 pub mod locate;
 pub mod probe;
+pub mod render;
+pub mod textstrip;
 
 pub use locate::{
     augmented_path, ffmpeg, ffprobe, require_ffmpeg, require_ffprobe, set_ffmpeg, set_ffprobe,

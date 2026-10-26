@@ -1,6 +1,6 @@
-//! App settings (FR-7), persisted at
-//! `~/Library/Application Support/MyVideo/settings.json` (0600 — the HF
-//! token lives here, ASSUMPTIONS #4).
+//! App settings (FR-7), persisted under the platform data dir (macOS:
+//! `~/Library/Application Support/MyVideo/settings.json`, Linux: XDG data
+//! dir) with 0600 permissions — the HF token lives here (ASSUMPTIONS #4).
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,11 @@ pub struct Settings {
     pub subtitle_font_size: f32,
     /// Run diarization when generating.
     pub diarize: bool,
+    /// Folder that contains `sidecar/transcribe.py` — lets an installed app
+    /// (AppImage/.app) find the generation sidecar without the dev checkout.
+    /// Unset = the compile-time workspace walk-up is used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sidecar_root: Option<PathBuf>,
     /// Recently opened media paths (FR-6), most recent first.
     #[serde(default)]
     pub recent: Vec<PathBuf>,
@@ -38,6 +43,7 @@ impl Default for Settings {
             prefix_pattern: DEFAULT_PREFIX_PATTERN.into(),
             subtitle_font_size: 22.0,
             diarize: true,
+            sidecar_root: None,
             recent: Vec::new(),
         }
     }
@@ -121,5 +127,20 @@ mod tests {
         let s = Settings::default();
         let json = serde_json::to_string(&s).unwrap();
         assert!(!json.contains("hf_token"));
+    }
+
+    #[test]
+    fn sidecar_root_optional_in_json() {
+        let s = Settings::default();
+        assert!(!serde_json::to_string(&s).unwrap().contains("sidecar_root"));
+        let s = Settings {
+            sidecar_root: Some(std::path::PathBuf::from("/opt/myvideo")),
+            ..Default::default()
+        };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(
+            back.sidecar_root.as_deref(),
+            Some(std::path::Path::new("/opt/myvideo"))
+        );
     }
 }

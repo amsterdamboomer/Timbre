@@ -1,11 +1,12 @@
 # MyVideo — a video player with speaker-labeled subtitles
 
-A native macOS desktop app (Rust + egui) that plays videos with subtitles in
-which **every cue is prefixed with the speaker's name** — `[Jan]: Welcome
-back to the show.` — colored per speaker. It can also **generate** those
-subtitles automatically from any video/audio file using local speech
-recognition (WhisperX: ASR + speaker diarization), let you rename the
-speakers, and export to SRT/WebVTT/ASS.
+A native desktop app (Rust + egui) for **macOS (Apple Silicon)** and
+**Linux** (Ubuntu/Debian/Arch, x86_64 + aarch64) that plays videos with
+subtitles in which **every cue is prefixed with the speaker's name** —
+`[Jan]: Welcome back to the show.` — colored per speaker. It can also
+**generate** those subtitles automatically from any video/audio file using
+local speech recognition (WhisperX: ASR + speaker diarization), let you
+rename the speakers, and export to SRT/WebVTT/ASS.
 
 Everything runs locally. The only network traffic is the one-time model
 download you trigger yourself by running a transcription.
@@ -32,12 +33,16 @@ download you trigger yourself by running a transcription.
 
 ## Install (prerequisites)
 
-macOS with Homebrew:
+macOS (Apple Silicon) with Homebrew:
 
 ```bash
 brew install ffmpeg rust      # rustc/cargo + ffmpeg/ffprobe
 brew install uv               # used by the sidecar setup (Python 3.11 venv)
 ```
+
+Linux (Ubuntu/Debian/Arch): see **[docs/INSTALL-LINUX.md](docs/INSTALL-LINUX.md)**
+for the per-distro package list, rustup setup, and the AppImage
+(`scripts/make_appimage.sh`).
 
 ## Build & run
 
@@ -57,8 +62,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Optional `.app` bundle: `scripts/make_app_bundle.sh` → `dist/MyVideo.app`
-(unsigned; see Troubleshooting).
+Optional `.app` bundle + disk image:
+`scripts/make_app_bundle.sh && scripts/make_dmg.sh` → `dist/MyVideo.app`,
+`dist/MyVideo-<version>-<arch>.dmg` (unsigned; see Troubleshooting).
 
 ## Model & Hugging Face setup (speaker diarization)
 
@@ -124,10 +130,12 @@ Everything reused from the old Electron pipeline: `docs/MIGRATION.md`.
 
 ## Troubleshooting
 
-- **"could not find ffmpeg"** — `brew install ffmpeg`; the app also checks
-  `/opt/homebrew/bin` and `/usr/local/bin` automatically.
+- **"could not find ffmpeg"** — macOS: `brew install ffmpeg`; Linux:
+  `sudo apt install ffmpeg` / `sudo pacman -S ffmpeg`. The app also checks
+  the Homebrew bin dirs (macOS) automatically.
 - **Generate → "sidecar script not found / venv not found"** — run
-  `sidecar/setup.sh` once.
+  `sidecar/setup.sh` once; in an installed app (.app/AppImage), point
+  ⚙ Settings → **Sidecar folder** at the checkout that has run it.
 - **Generate → error mentioning torch/torchaudio** — the pinned combo is
   torch 2.6.0 + torchaudio 2.6.0 (whisperx 3.3.1 breaks on newer
   torchaudio). Re-run `sidecar/setup.sh`, which pins both.
@@ -136,12 +144,15 @@ Everything reused from the old Electron pipeline: `docs/MIGRATION.md`.
   still get subtitles with fallback speaker labels (the run note says so).
 - **"MyVideo.app can't be opened" (unsigned bundle)** —
   `xattr -cr dist/MyVideo.app` or right-click → Open.
-- **Logs** — `~/Library/Application Support/MyVideo/logs/myvideo.log.<date>`
-  (rotating; also mirrored to stderr with `RUST_LOG=debug`).
+- **Logs** — macOS: `~/Library/Application Support/MyVideo/logs/`, Linux:
+  `~/.local/share/MyVideo/logs/` (rotating; also mirrored to stderr with
+  `RUST_LOG=debug`).
 - **No audio device** (headless): playback falls back to a wall clock.
 
 ## Scope notes
 
-Code signing/notarization, subtitle text/timing editing beyond speaker
-renames, and hardware decode by default are out of scope for v1 — see
-`docs/ASSUMPTIONS.md` for every recorded assumption.
+Code signing/notarization and hardware decode by default (`MYVIDEO_HWACCEL=1`
+is opt-in and macOS-only — Linux decodes on CPU) are out of scope for v1;
+platform targets are macOS Apple Silicon + Linux (no Intel-Mac build — the
+ASR stack no longer ships macOS-x86 wheels). See `docs/ASSUMPTIONS.md` for
+every recorded assumption.

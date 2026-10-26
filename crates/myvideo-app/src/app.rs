@@ -3,8 +3,10 @@
 
 use crate::gen::{GenEvent, GenSettings, GenWorker};
 use crate::project::Project;
+use crate::render_worker::{RenderEvent, RenderWorker};
 use crate::settings::Settings;
 use eframe::egui;
+use media_tools::render::{BackingStyle, FitMode, RenderSpec, StripInput};
 use player_core::{PlayState, Player};
 use std::future::Future;
 use std::path::PathBuf;
@@ -14,6 +16,8 @@ use subtitle::SubtitleDocument;
 
 pub const MEDIA_EXTS: &[&str] = &["mp4", "mov", "mkv", "webm", "avi", "mp3", "wav", "m4a"];
 pub const SUBTITLE_EXTS: &[&str] = &["srt", "vtt", "ass", "ssa"];
+pub const AUDIO_EXTS: &[&str] = &["mp3", "wav", "m4a", "aac", "flac", "ogg", "opus"];
+pub const IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp"];
 
 /// Which native file dialog the user asked for. The dialog itself runs as
 /// an async sheet (rfd `AsyncFileDialog`) — the old synchronous dialogs ran
@@ -27,6 +31,17 @@ pub enum DialogKind {
     /// Export with the suggested (pre-filled) file name.
     Export {
         format: subtitle::SubtitleFormat,
+        file_name: String,
+    },
+    /// Pick the folder that contains `sidecar/transcribe.py` (Settings →
+    /// Sidecar folder; lets an installed AppImage/.app use Generate).
+    PickSidecarRoot,
+    /// Audio track for the video maker (phase B).
+    PickAudio,
+    /// Background image for the video maker.
+    PickImage,
+    /// Output mp4 for the video maker, with the suggested file name.
+    PickRenderOutput {
         file_name: String,
     },
 }
@@ -79,6 +94,21 @@ pub struct MyVideoApp {
     pub gen_note: Option<String>,         // last run result / fallback mode
     pub gen_error: Option<String>,
 
+    // Video maker (phase B): audio + image + subtitles → mp4
+    pub show_render_dialog: bool,
+    pub render_audio: Option<PathBuf>,
+    pub render_audio_duration: f64,
+    pub render_image: Option<PathBuf>,
+    pub render_backing: BackingStyle,
+    pub render_fit: FitMode,
+    /// false = 1280×720, true = 1920×1080.
+    pub render_hd: bool,
+    /// Trim window (start, end) on the audio; end 0 = until the end.
+    pub render_trim: (f64, f64),
+    pub render: Option<RenderWorker>,
+    pub render_progress: Option<u8>,
+    pub render_note: Option<String>,
+
     // Native file dialogs (async sheets — see DialogKind)
     pub dialog_request: Option<DialogKind>,
     dialog_future: Option<(DialogKind, DialogFuture)>,
@@ -90,8 +120,8 @@ pub struct MyVideoApp {
 impl MyVideoApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         cc.egui_ctx.set_theme(egui::Theme::Dark);
-        let project_root = workspace_root();
         let settings = Settings::load();
+        let project_root = workspace_root(settings.sidecar_root.as_deref());
         MyVideoApp {
             player: None,
             texture: None,
@@ -117,6 +147,17 @@ impl MyVideoApp {
             gen_queue: Vec::new(),
             gen_note: None,
             gen_error: None,
+            show_render_dialog: false,
+            render_audio: None,
+            render_audio_duration: 0.0,
+            render_image: None,
+            render_backing: BackingStyle::Plate,
+            render_fit: FitMode::Cover,
+            render_hd: true,
+            render_trim: (0.0, 0.0),
+            render: None,
+            render_progress: None,
+            render_note: None,
             dialog_request: None,
             dialog_future: None,
             last_autosave: Instant::now(),
@@ -127,8 +168,8 @@ impl MyVideoApp {
     #[cfg(test)]
     pub(crate) fn for_tests(ctx: &egui::Context) -> Self {
         ctx.set_theme(egui::Theme::Dark);
-        let project_root = workspace_root();
         let settings = Settings::load();
+        let project_root = workspace_root(settings.sidecar_root.as_deref());
         MyVideoApp {
             player: None,
             texture: None,
@@ -154,6 +195,17 @@ impl MyVideoApp {
             gen_queue: Vec::new(),
             gen_note: None,
             gen_error: None,
+            show_render_dialog: false,
+            render_audio: None,
+            render_audio_duration: 0.0,
+            render_image: None,
+            render_backing: BackingStyle::Plate,
+            render_fit: FitMode::Cover,
+            render_hd: true,
+            render_trim: (0.0, 0.0),
+            render: None,
+            render_progress: None,
+            render_note: None,
             dialog_request: None,
             dialog_future: None,
             last_autosave: Instant::now(),
@@ -371,7 +423,142 @@ impl MyVideoApp {
         self.gen.queue(media, settings);
     }
 
-    /// Drain worker events once per frame.
+    /// Compose audio + image + subtitles into a video (phase B). Every cue
+    /// is rasterized to a transparent PNG strip (plate-styled when the
+    /// backing style asks for it — see media_tools::textstrip) and the
+    /// render runs on its own worker thread.
+    fn start_render(&mut self, output: PathBuf) {
+        let (Some(audio), Some(image)) = (self.render_audio.clone(), self.render_image.clone())
+        else {
+            return;
+        };
+        let Some(doc) = self.subs.clone() else {
+            return;
+        };
+        let (w, h) = if self.render_hd {
+            (1920u32, 1080u32)
+        } else {
+            (1280u32, 720u32)
+        };
+
+        // Rasterize the cues (offset applied) into strip PNGs.
+        let Ok(font_path) = media_tools::textstrip::find_font() else {
+            self.render_note =
+                Some("no usable font found — set MYVIDEO_FONT to a .ttf file".into());
+            return;
+        };
+        let font_bytes = match std::fs::read(&font_path) {
+            Ok(b) => b,
+            Err(e) => {
+                self.render_note = Some(format!("could not read the font: {e}"));
+                return;
+            }
+        };
+        let font_px = ((h as f64 * 0.055).round() as f32).max(12.0); // QDN SUB_FONT_PCT
+        let margin_v = ((h as f64 * 0.05).round() as u32).max(10);
+        let max_w = (w as f32) * 0.92;
+        let plate = self.render_backing == BackingStyle::Plate;
+
+        let strip_dir = std::env::temp_dir().join("myvideo-render");
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let mut doc = doc;
+        subtitle::apply_offset(&mut doc.cues, self.offset_ms);
+        let mut cues = Vec::new();
+        for (i, cue) in doc.cues.iter().enumerate() {
+            let text = subtitle::render_cue_text(cue, &self.settings.prefix_pattern);
+            if text.trim().is_empty() {
+                continue;
+            }
+            let color = cue
+                .speaker_id
+                .as_deref()
+                .and_then(|id| doc.speakers.iter().find(|s| s.id == id))
+                .map(|s| s.color)
+                .unwrap_or([255, 255, 255]);
+            let strip = match media_tools::textstrip::render_strip(
+                &font_bytes,
+                &text,
+                color,
+                plate,
+                font_px,
+                max_w,
+            ) {
+                Ok(s) => s,
+                Err(e) => {
+                    self.render_note = Some(format!("could not rasterize subtitles: {e:#}"));
+                    return;
+                }
+            };
+            if strip.width == 0 || strip.height == 0 {
+                continue;
+            }
+            let png = strip_dir.join(format!("{stamp}-{i}.png"));
+            if let Err(e) = media_tools::textstrip::write_png(&png, &strip) {
+                self.render_note = Some(format!("could not write strip: {e:#}"));
+                return;
+            }
+            cues.push(StripInput {
+                png,
+                start: cue.start,
+                end: cue.end,
+                x: (w.saturating_sub(strip.width)) / 2,
+                y: h.saturating_sub(strip.height + margin_v),
+            });
+        }
+        if cues.is_empty() {
+            self.render_note = Some("the loaded subtitles have no visible cues".into());
+            return;
+        }
+
+        let spec = RenderSpec {
+            audio,
+            image,
+            output,
+            width: w,
+            height: h,
+            fit: self.render_fit,
+            backing: self.render_backing,
+            fps: 25,
+            trim: self.render_trim,
+            cues,
+        };
+        let total = spec.duration(self.render_audio_duration);
+        self.render_progress = Some(0);
+        self.render_note = None;
+        self.render = Some(RenderWorker::start(spec, total));
+    }
+
+    /// Drain render-worker events (call once per UI frame).
+    pub fn pump_render(&mut self) {
+        let events = self.render.as_ref().map(|w| w.poll()).unwrap_or_default();
+        for ev in events {
+            match ev {
+                RenderEvent::Progress { percent } => self.render_progress = Some(percent),
+                RenderEvent::Done { output } => {
+                    self.render_note = Some(format!("video written: {}", output.display()));
+                    self.render_progress = None;
+                }
+                RenderEvent::Failed { message } => {
+                    self.render_note = Some(if message.contains("cancelled") {
+                        "render cancelled".to_string()
+                    } else {
+                        format!("render failed: {message}")
+                    });
+                    self.render_progress = None;
+                }
+            }
+        }
+        // Finished worker (Done/Failed delivered) is dropped, joining its
+        // thread; a cancelled worker is kept until the user closes/reuses.
+        if self.render.as_ref().is_some_and(|w| !w.is_running()) && self.render_progress.is_none() {
+            self.render = None;
+        }
+    }
+
+    /// Drain generation-worker events (call once per UI frame).
     pub fn pump_generation(&mut self) {
         for ev in self.gen.poll() {
             match ev {
@@ -489,24 +676,42 @@ impl MyVideoApp {
     pub fn poll_dialogs(&mut self, ctx: &egui::Context) {
         if let Some(kind) = self.dialog_request.take() {
             let mut dialog = rfd::AsyncFileDialog::new();
-            if let DialogKind::Export { file_name, .. } = &kind {
-                dialog = dialog.set_file_name(file_name);
+            let suggested = match &kind {
+                DialogKind::Export { file_name, .. }
+                | DialogKind::PickRenderOutput { file_name } => Some(file_name),
+                _ => None,
+            };
+            if let Some(name) = suggested {
+                dialog = dialog.set_file_name(name);
             }
             let dialog = match kind {
                 DialogKind::OpenMedia => dialog.add_filter("Media", MEDIA_EXTS),
                 DialogKind::LoadSubs => dialog.add_filter("Subtitles", SUBTITLE_EXTS),
-                DialogKind::Export { .. } => dialog,
+                DialogKind::PickAudio => dialog.add_filter("Audio", AUDIO_EXTS),
+                DialogKind::PickImage => dialog.add_filter("Image", IMAGE_EXTS),
+                DialogKind::Export { .. }
+                | DialogKind::PickSidecarRoot
+                | DialogKind::PickRenderOutput { .. } => dialog,
             };
-            // Unify both opaque future types behind one box.
-            async fn run(dialog: rfd::AsyncFileDialog, save: bool) -> Option<rfd::FileHandle> {
-                if save {
-                    dialog.save_file().await
-                } else {
-                    dialog.pick_file().await
+            // Unify all three opaque future types behind one box.
+            enum Pick {
+                Save,
+                File,
+                Folder,
+            }
+            async fn run(dialog: rfd::AsyncFileDialog, pick: Pick) -> Option<rfd::FileHandle> {
+                match pick {
+                    Pick::Save => dialog.save_file().await,
+                    Pick::File => dialog.pick_file().await,
+                    Pick::Folder => dialog.pick_folder().await,
                 }
             }
-            let save = matches!(kind, DialogKind::Export { .. });
-            self.dialog_future = Some((kind, Box::pin(run(dialog, save))));
+            let pick = match kind {
+                DialogKind::Export { .. } | DialogKind::PickRenderOutput { .. } => Pick::Save,
+                DialogKind::PickSidecarRoot => Pick::Folder,
+                _ => Pick::File,
+            };
+            self.dialog_future = Some((kind, Box::pin(run(dialog, pick))));
         }
         let Some((kind, future)) = &mut self.dialog_future else {
             return;
@@ -541,6 +746,40 @@ impl MyVideoApp {
                 self.open_file(path);
             }
             DialogKind::LoadSubs => self.load_subtitles(&path),
+            DialogKind::PickAudio => match media_tools::probe::probe(&path) {
+                Ok(info) if info.duration > 0.0 => {
+                    self.render_audio = Some(path.clone());
+                    self.render_audio_duration = info.duration;
+                    self.render_trim = (0.0, info.duration);
+                    self.render_note = None;
+                }
+                Ok(_) => {
+                    self.render_note = Some("that file has no measurable audio length".into());
+                }
+                Err(e) => self.render_note = Some(format!("could not probe audio: {e:#}")),
+            },
+            DialogKind::PickImage => self.render_image = Some(path),
+            DialogKind::PickRenderOutput { .. } => self.start_render(path),
+            DialogKind::PickSidecarRoot => {
+                self.settings.sidecar_root = Some(path.clone());
+                if let Err(e) = self.settings.save() {
+                    self.gen_error = Some(format!("could not save settings: {e:#}"));
+                }
+                // Restart the generation worker so the new root takes effect
+                // immediately; dropping the old worker shuts its thread down
+                // (a running job is cancelled — same path as app exit).
+                self.gen = GenWorker::start(workspace_root(self.settings.sidecar_root.as_deref()));
+                let valid = path.join("sidecar").join("transcribe.py").is_file();
+                self.gen_note = Some(if valid {
+                    format!("sidecar folder set: {}", path.display())
+                } else {
+                    format!(
+                        "sidecar folder set to {} — but there is no \
+                         sidecar/transcribe.py in it; run sidecar/setup.sh there first",
+                        path.display()
+                    )
+                });
+            }
             DialogKind::Export { format, .. } => {
                 let Some(doc) = &self.subs else {
                     return;
@@ -720,13 +959,21 @@ fn same_named_subtitle(media: &std::path::Path) -> Vec<PathBuf> {
 
 /// Locate the workspace root (where `sidecar/` lives).
 /// 1. `MYVIDEO_PROJECT_ROOT` env override (for the .app bundle);
-/// 2. walk up from the compile-time crate manifest dir until a directory
+/// 2. the Settings `sidecar_root` folder, when it actually contains
+///    `sidecar/transcribe.py` (for installed AppImage/.app without the
+///    dev checkout — session 4);
+/// 3. walk up from the compile-time crate manifest dir until a directory
 ///    containing `sidecar/transcribe.py` is found (correct for any
 ///    workspace layout — `crates/<crate>` needs two levels up);
-/// 3. the executable's directory (last resort).
-fn workspace_root() -> PathBuf {
+/// 4. the executable's directory (last resort).
+fn workspace_root(sidecar_root: Option<&std::path::Path>) -> PathBuf {
     if let Some(dir) = std::env::var_os("MYVIDEO_PROJECT_ROOT") {
         return PathBuf::from(dir);
+    }
+    if let Some(root) = sidecar_root {
+        if root.join("sidecar").join("transcribe.py").is_file() {
+            return root.to_path_buf();
+        }
     }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut dir: Option<&std::path::Path> = Some(manifest.as_path());
@@ -760,12 +1007,16 @@ impl eframe::App for MyVideoApp {
         crate::ui::handle_dropped_files(self, &ctx);
         self.handle_shortcuts(&ctx);
         self.pump_generation();
+        self.pump_render();
         self.poll_dialogs(&ctx);
         self.autosave_tick();
 
         // Keep the progress bar live even when the video is paused and the
         // mouse is idle — worker events only surface on a repaint.
-        if self.gen_progress.is_some() || !self.gen_queue.is_empty() {
+        if self.gen_progress.is_some()
+            || !self.gen_queue.is_empty()
+            || self.render_progress.is_some()
+        {
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
 
@@ -792,7 +1043,7 @@ mod tests {
         // On this dev machine the walk-up must land on the real workspace
         // root (regression for the `crates/sidecar/` bug). CI without the
         // repo layout only gets the fallback — skip there.
-        let root = workspace_root();
+        let root = workspace_root(None);
         if root.join("sidecar").join("transcribe.py").is_file() {
             assert_eq!(
                 root,
@@ -805,6 +1056,23 @@ mod tests {
         } else {
             eprintln!("skipping: sidecar not present relative to {root:?}");
         }
+    }
+
+    #[test]
+    fn workspace_root_honors_the_settings_override() {
+        // Session 4: installed apps point Settings at any folder holding
+        // sidecar/transcribe.py; invalid folders fall through to the walk-up.
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(dir.path().join("sidecar")).expect("mkdir");
+        std::fs::write(dir.path().join("sidecar").join("transcribe.py"), b"").expect("write");
+
+        let root = workspace_root(Some(dir.path()));
+        assert_eq!(root, dir.path());
+
+        // Missing the sidecar layout → ignored, dev walk-up wins.
+        let empty = tempfile::tempdir().expect("tempdir");
+        let root = workspace_root(Some(empty.path()));
+        assert_ne!(root, empty.path());
     }
 
     #[test]

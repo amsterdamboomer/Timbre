@@ -1,56 +1,55 @@
 # STATUS — MyVideo (English version; STATUS.md is leading)
 
-**State**: 2026-10-25 (session 2) — Mission M1–M5 complete; the app plays
-video with speaker-labeled subtitles, generates subtitles via local ASR
-(WhisperX/faster-whisper), exports SRT/VTT/ASS. The 📝 Cues button is now
-always visible (grayed out without subtitles) with a hint in the empty
-editor. 62 tests green, clippy clean, release + unsigned .app build. First
-real transcription run (large-v3 + diarization + token, 111-minute video)
-started and running healthily at last measurement.
+**State**: 2026-10-26 (session 4) — Phase A (Linux port + install packages)
+and Phase B (video maker: audio + background image + subtitles → mp4)
+complete. 87 tests green, clippy clean, release + unsigned .app + DMG build.
+Linux verification (Ubuntu/Debian/Arch) awaits a real run on Patrick's
+Linux machine via `scripts/make_appimage.sh`.
 
 ## Live state
 
 | Component | Status |
 |---|---|
-| `cargo build --release` | ✅ (arm64; Intel builds identically — no arch-specific code) |
-| `cargo test --workspace` | ✅ 62 tests (incl. 2 new headless UI regression tests) |
+| `cargo build --release` | ✅ (arm64; Apple-Silicon-only decision recorded) |
+| `cargo test --workspace` | ✅ 87 tests (incl. render E2E + cancel path) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | ✅ clean |
-| App launch (4–5 s smoke) | ✅ runs, logs to `~/Library/Application Support/MyVideo/logs/` |
-| Subtitle overlay + colors + legend | ✅ (AC-2/AC-3 proven headless) |
-| Speaker rename + persistence | ✅ (AC-5) |
-| Offset ±ms + remembered | ✅ (AC-6) |
-| Sidecar handshake (protocol v1) | ✅ whisperx=true, asr_only=true |
-| Real ASR run | ✅ large-v3 + diarize + token, 111-min Jitsi video: 5 real speakers (session 3) |
-| Diarization with HF token | ✅ pyannote proven live; gate + hub/torch compat fixed |
-| Cues button without subs | ✅ always visible, grayed out + hint (session 2) |
-| .app bundle | ✅ `dist/MyVideo.app` (unsigned, per mission scope) |
-| Phase-1 progress/duration/focus fixes | ✅ live ASR percentages (W4 proof), bar repaints, prefix preview, duration advice, focus after dialogs — active after restart |
-| Dialog crash + transcript persistence | ✅ session 3: async sheet dialogs (no nested runModal), transcript saved instantly as <video>.srt — active after restart |
-| Speaker merge (W2) | ✅ merge dropdown in editor, persisted in project file |
-| Cue text editing | ✅ click a line → inline edit → raw write-back to loaded file |
-| Fixture | ✅ `fixtures/fixture.mp4` (2m12, Xander+Ellen) + `fixture.srt` |
+| App launch | ✅ runs, logs to the platform data dir (macOS: `~/Library/Application Support/MyVideo/logs/`, Linux: `~/.local/share/MyVideo/logs/`) |
+| Real ASR run + diarization | ✅ session 3: large-v3, 5 real speakers |
+| Dialogs + crash fixes | ✅ session 3: async sheets, transcript saved instantly as `<video>.srt` |
+| Speaker merge + cue text editing | ✅ session 3 |
+| **Linux port (phase A)** | ✅ code-side done: per-OS hwaccel, OS-specific hints for missing ffmpeg, XDG log path in error text, cross-platform setup.sh; X11+Wayland already linked by eframe |
+| **Sidecar configurable (phase A)** | ✅ Settings → Sidecar folder; worker restarts immediately; `workspace_root()` honors the override (tested) |
+| **macOS packages (phase A)** | ✅ `dist/MyVideo.app` + `dist/MyVideo-0.1.0-arm64.dmg` (unsigned) |
+| **Linux packages (phase A)** | ✅ `scripts/make_appimage.sh` (runs on the Linux machine); verification on Ubuntu/Debian/Arch open |
+| **Video maker (phase B)** | ✅ 🎬 Video… dialog: audio + image + cues → mp4; backing styles plate/banner/none; 720p/1080p; fit cover/contain; trim; progress + cancel |
+| **Text rasterizer (phase B)** | ✅ `media-tools::textstrip` (ab_glyph + png): cues → transparent PNG strips; E2E-proven against the bare brew ffmpeg 8 (no libass/drawtext needed) |
+| Fixture | ✅ `fixtures/fixture.mp4` + `fixture.srt` (tests skip cleanly without) |
 
-## Key decisions
+## Key decisions (new in session 4)
 
-- **Stack**: egui/eframe + ffmpeg subprocesses + cpal clock + Python sidecar
-  (ADR-001; alternatives incl. Tauri/GTK/iced considered).
-- **Sidecar degradation ladder**: whisperx → faster-whisper → error; without
-  diarization the app falls back to the gap-heuristic port from
-  `speakers-vtt.py` (0.6 s / parity) and reports that in the run note.
-- **torch 2.6.0 pin**: whisperx 3.3.1 breaks on torchaudio ≥ 2.7
-  (`AudioMetaData` removed) — pinned in `sidecar/setup.sh` + `pyproject.toml`.
-- **Security hook**: every subprocess call uses a literal program name +
-  `media_tools::locate::augmented_path()` (Mimosa requirement in this
-  workspace).
+- **Apple-Silicon-only**: no Intel-Mac path; the ASR stack (torch ≥ 2.3)
+  no longer ships macOS-x86 wheels. Linux supported on x86_64 + aarch64.
+- **Burn-in via PNG strips, not `ass`/`drawtext`**: Homebrew's ffmpeg 8.x
+  ships without libass and freetype; `scale`/`overlay`/`drawbox` are
+  universally present. Text is rasterized in Rust (ab_glyph — already in
+  the tree via egui) and burned in per cue with `overlay` +
+  `enable='between(t,…)'`. The black **plate** (per cue) is baked into the
+  strip by the rasterizer; the bottom **banner** is an ffmpeg drawbox.
+- **AppImage deliberately not hermetic**: app + icon + .desktop only; the
+  host provides ffmpeg/X11/Wayland/audio (documented in
+  `docs/INSTALL-LINUX.md`).
+- **New dependencies** (reported per house rule): `ab_glyph 0.2` (text
+  rasterization, already transitive via egui) and `png 0.17` (writing the
+  strips) in media-tools; `dirs 6` in transcribe-bridge (log-path hint).
 
 ## Open points
 
-See AGENTS.md "Open punten" (1: E2E ASR proof with `small`+offline was
-prepared at session end; 2: diarization with token; 3: full Mimosa re-audit;
-4: optional Intel smoke test).
+See AGENTS.md "Open punten" (3: Mimosa re-audit; 4: Silicon-only recorded;
+new: Linux verification on a real machine — build the AppImage + smoke
+test; visual acceptance of the video maker by Patrick).
 
 ## Rollback
 
-Per-milestone git commits (docs `a954113` → HEAD); app data and the sidecar
-venv can be deleted independently (see AGENTS.md). The QDN source repo was
-read-only (AC-8 untouched).
+Per-milestone git commits (session 4: phase-A and phase-B commits); app
+data and the sidecar venv can be deleted independently (see AGENTS.md).
+The QDN source repo was read-only (AC-8 untouched).

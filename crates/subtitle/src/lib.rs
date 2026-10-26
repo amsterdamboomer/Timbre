@@ -80,8 +80,19 @@ pub fn save(
     match format {
         SubtitleFormat::Srt => serializers::srt::serialize(doc, prefix_pattern),
         SubtitleFormat::Vtt => serializers::vtt::serialize(doc, prefix_pattern),
-        SubtitleFormat::Ass => serializers::ass::serialize(doc, prefix_pattern, None),
+        SubtitleFormat::Ass => serializers::ass::serialize(doc, prefix_pattern, None, false),
     }
+}
+
+/// ASS for the video maker: subtitles burned onto a composed background,
+/// with an opaque black box behind every line (`plate`) so the text stays
+/// readable on busy backgrounds.
+pub fn serialize_ass_plate(
+    doc: &SubtitleDocument,
+    prefix_pattern: &str,
+    resolution: (u32, u32),
+) -> Result<String> {
+    serializers::ass::serialize(doc, prefix_pattern, Some(resolution), true)
 }
 
 /// Write a serialized document to a path.

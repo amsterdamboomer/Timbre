@@ -4,5 +4,6 @@
 pub mod app;
 pub mod gen;
 pub mod project;
+pub mod render_worker;
 pub mod settings;
 pub mod ui;

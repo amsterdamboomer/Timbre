@@ -1,8 +1,9 @@
 //! Locate ffmpeg/ffprobe binaries.
 //!
 //! Discovery order: explicit override (`set_ffmpeg`), then `PATH`, then the
-//! common Homebrew locations on macOS. On macOS the app is not bundled with
-//! ffmpeg (ADR-001); the user installs it via Homebrew.
+//! common Homebrew locations on macOS. The app is not bundled with
+//! ffmpeg (ADR-001): on macOS the user installs it via Homebrew, on Linux
+//! via the system package manager — both land on `PATH`.
 //!
 //! Process spawning in this workspace always uses a **literal** program name
 //! (`Command::new("ffmpeg")`) plus [`augmented_path`] on the command's own
@@ -17,9 +18,28 @@ static FFMPEG: Mutex<Option<PathBuf>> = Mutex::new(None);
 static FFPROBE: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 #[derive(Debug, thiserror::Error)]
-#[error("could not find {name} — install it with Homebrew: brew install {name}")]
 pub struct LocateError {
     pub name: &'static str,
+}
+
+impl std::fmt::Display for LocateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Platform-correct fix hint (session 4: Linux port).
+        if cfg!(target_os = "macos") {
+            write!(
+                f,
+                "could not find {} — install it with Homebrew: brew install {}",
+                self.name, self.name
+            )
+        } else {
+            write!(
+                f,
+                "could not find {} — install it with your package manager \
+                 (e.g. sudo apt install {} / sudo pacman -S {})",
+                self.name, self.name, self.name
+            )
+        }
+    }
 }
 
 /// Look up an executable on `PATH` (no Homebrew fallback).
@@ -41,6 +61,8 @@ fn is_executable(path: &std::path::Path) -> bool {
     meta.is_file() && (meta.permissions().mode() & 0o111 != 0)
 }
 
+/// Homebrew bin dirs (macOS only — harmless noise elsewhere, so gated).
+#[cfg(target_os = "macos")]
 fn homebrew_bin_dirs() -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Ok(home) = std::env::var("HOME") {
@@ -51,6 +73,11 @@ fn homebrew_bin_dirs() -> Vec<PathBuf> {
         out.push(PathBuf::from("/usr/local/bin"));
     }
     out
+}
+
+#[cfg(not(target_os = "macos"))]
+fn homebrew_bin_dirs() -> Vec<PathBuf> {
+    Vec::new()
 }
 
 /// A `PATH` value for child processes that includes the Homebrew bin dirs,

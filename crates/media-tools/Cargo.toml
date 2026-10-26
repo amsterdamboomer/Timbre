@@ -6,7 +6,9 @@ license.workspace = true
 description = "ffmpeg/ffprobe wrappers ported from the QDN publishing pipeline"
 
 [dependencies]
+ab_glyph = "0.2"
 anyhow.workspace = true
+png = "0.17"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

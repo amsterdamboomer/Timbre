@@ -24,7 +24,12 @@ fn spawn_video_child(shared: &Shared, at: f64, hw: bool) -> Result<Child> {
         .arg("-loglevel")
         .arg("error");
     if hw {
+        // Hardware decode is opt-in (MYVIDEO_HWACCEL=1) and platform-gated:
+        // VideoToolbox on macOS; Linux (vaapi) is not wired yet (session 4).
+        #[cfg(target_os = "macos")]
         cmd.arg("-hwaccel").arg("videotoolbox");
+        #[cfg(not(target_os = "macos"))]
+        tracing::warn!("MYVIDEO_HWACCEL=1 has no effect on this platform yet — decoding on CPU");
     }
     // Input seeking: fast and lands on the exact decoded frame.
     // The timestamp is a validated single argv entry — never shell-parsed.

@@ -24,15 +24,23 @@ pub fn format_ass_color(rgb: [u8; 3]) -> String {
 }
 
 /// Serialize to ASS. `resolution`: Some((w, h)) from the probed video;
-/// defaults to 1920×1080.
+/// defaults to 1920×1080. `plate`: opaque black box behind every line
+/// (BorderStyle=3) — the video maker's readability backing; normal exports
+/// keep the classic outline.
 pub fn serialize(
     doc: &SubtitleDocument,
     prefix_pattern: &str,
     resolution: Option<(u32, u32)>,
+    plate: bool,
 ) -> Result<String> {
     let (w, h) = resolution.unwrap_or((1920, 1080));
     let font_size = ((h as f64 * 0.055).round() as u32).max(12); // QDN SUB_FONT_PCT
     let margin_v = ((h as f64 * 0.05).round() as u32).max(10);
+    let (border_style, outline, shadow, back) = if plate {
+        ("3", "0", "0", "&H00000000")
+    } else {
+        ("1", "2", "1", "&H80000000")
+    };
 
     let mut out = String::new();
     out.push_str("[Script Info]\n");
@@ -49,14 +57,14 @@ pub fn serialize(
     // Default style first, then one per speaker.
     let default_color: [u8; 3] = [255, 255, 255];
     out.push_str(&format!(
-        "Style: Default,Arial,{font_size},{},{},&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,{margin_v},1\n",
+        "Style: Default,Arial,{font_size},{},{},{back},0,0,0,0,100,100,0,0,{border_style},{outline},{shadow},2,10,10,{margin_v},1\n",
         format_ass_color(default_color),
         format_ass_color(default_color)
     ));
     for sp in &doc.speakers {
         let name = style_name(&sp.name);
         out.push_str(&format!(
-            "Style: {name},Arial,{font_size},{},{},&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,{margin_v},1\n",
+            "Style: {name},Arial,{font_size},{},{},{back},0,0,0,0,100,100,0,0,{border_style},{outline},{shadow},2,10,10,{margin_v},1\n",
             format_ass_color(sp.color),
             format_ass_color(sp.color)
         ));
@@ -104,7 +112,7 @@ mod tests {
         cue.speaker_name = Some("Patrick".into());
         doc.cues.push(cue);
 
-        let ass = serialize(&doc, "{name}: ", Some((640, 360))).unwrap();
+        let ass = serialize(&doc, "{name}: ", Some((640, 360)), false).unwrap();
         assert!(ass.contains("PlayResX: 640"));
         assert!(ass.contains("PlayResY: 360"));
         // 5.5% of 360 = 19.8 → 20.
@@ -112,6 +120,28 @@ mod tests {
         assert!(ass.contains("Style: Speaker:Patrick,"));
         assert!(ass.contains("Dialogue: 0,0:00:01.00,0:00:02.00,Speaker:Patrick,Patrick,0,0,0,,"));
         assert!(ass.contains("Patrick: Welcome"));
+    }
+
+    #[test]
+    fn plate_style_puts_an_opaque_black_box_per_line() {
+        let mut doc = SubtitleDocument::new();
+        doc.cues.push(Cue::new(0.0, 1.0, "zichtbaar"));
+        doc.cues.push(Cue::new(1.0, 2.0, "twee"));
+
+        let plain = serialize(&doc, "{name}: ", Some((1280, 720)), false).unwrap();
+        assert!(plain.contains(",1,2,1,2,10,10,"), "classic outline style");
+        assert!(
+            plain.contains("&H80000000"),
+            "semi-transparent default back"
+        );
+
+        let plate = serialize(&doc, "{name}: ", Some((1280, 720)), true).unwrap();
+        assert!(
+            plate.contains(",3,0,0,2,10,10,"),
+            "BorderStyle=3, no outline"
+        );
+        assert!(plate.contains("&H00000000"), "opaque black box colour");
+        assert!(!plate.contains("&H80000000"));
     }
 
     #[test]
@@ -130,7 +160,7 @@ mod tests {
         cue.speaker_id = Some(id);
         cue.speaker_name = Some("Jan".into());
         doc.cues.push(cue);
-        let ass = serialize(&doc, "{name}: ", None).unwrap();
+        let ass = serialize(&doc, "{name}: ", None, false).unwrap();
         let back = crate::parsers::ass::parse(&ass).unwrap();
         assert_eq!(back.cues.len(), 1);
         assert_eq!(back.cues[0].text, "Jan: tekst"); // prefix baked in + detected back

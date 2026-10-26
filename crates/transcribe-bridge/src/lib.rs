@@ -42,11 +42,14 @@ impl SidecarLauncher {
         self.venv_dir.join("bin")
     }
 
-    /// PATH for the child: venv bin first, then Homebrew + current PATH.
+    /// PATH for the child: venv bin first, then Homebrew (macOS) + current PATH.
     fn child_path(&self) -> std::ffi::OsString {
         let mut dirs = vec![self.venv_bin()];
-        dirs.push(PathBuf::from("/opt/homebrew/bin"));
-        dirs.push(PathBuf::from("/usr/local/bin"));
+        #[cfg(target_os = "macos")]
+        {
+            dirs.push(PathBuf::from("/opt/homebrew/bin"));
+            dirs.push(PathBuf::from("/usr/local/bin"));
+        }
         if let Some(current) = std::env::var_os("PATH") {
             dirs.extend(std::env::split_paths(&current));
         }
@@ -200,7 +203,8 @@ impl Sidecar {
             }
             Err(RecvTimeoutError::Disconnected) => anyhow::bail!(
                 "sidecar exited before the health check — run sidecar/setup.sh \
-                 and check the log (~/Library/Application Support/MyVideo/logs)"
+                 and check the log ({})",
+                log_dir_hint()
             ),
         }
     }
@@ -290,6 +294,15 @@ impl Drop for Sidecar {
     }
 }
 
+/// Where the app's rotating log lives on this platform (error-message hint;
+/// macOS: `~/Library/Application Support/MyVideo/logs`, Linux: XDG data dir).
+fn log_dir_hint() -> String {
+    match dirs::data_local_dir() {
+        Some(dir) => dir.join("MyVideo").join("logs").display().to_string(),
+        None => "the application log directory".to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,6 +314,7 @@ mod tests {
         assert_eq!(l.venv_dir, Path::new("/proj/sidecar/.venv"));
         let path = l.child_path().to_string_lossy().to_string();
         assert!(path.contains("/proj/sidecar/.venv/bin"), "{path}");
+        #[cfg(target_os = "macos")]
         assert!(path.contains("/opt/homebrew/bin"), "{path}");
     }
 }
