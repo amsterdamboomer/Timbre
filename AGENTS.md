@@ -67,25 +67,33 @@ Patrick's opdracht: **MyVideo in de navigatie + pagina op `/myvideo.html`
 komt snel; géén publieke GitHub-link op de site; GitHub-repo blijft
 bijgewerkt (ZCode's taak).**
 
-- **Pagina 872**: titel `Timbre` → **`MyVideo`**, slug `timbre` →
-  **`myvideo`** (HTTP 200; oude `/timbre/` = 301 → `/myvideo/`). **De
-  pagina-NAAM is MyVideo, de branding blijft Timbre** (Patrick's correctie):
-  content = `branding/timbre-landing.html` — hero `TIMBRE`, "Waarom
-  Timbre?", tagline, CTA `/contact/?dienst=Timbre`. Geen GitHub-link.
+- **Pagina 872**: slug **`myvideo`** (ook `/myvideo.html` → 301 → `/myvideo/`),
+  **paginatitel/H1 = "Timbre — ondertitels waarin je ziet wie praat"**
+  (Patrick's correctie: *alleen de pagina- en tegelNAAM is MyVideo, de
+  branding is Timbre*; net als Pentecost = H1 merk + tagline).
+- **Pagina in PENTECOST-STIJL** (`branding/timbre-landing-pentecost.html`):
+  `.qort-inner`-wrapper, **hero-PNG** (`wp media import` → media-ID **877**,
+  `uploads/2026/10/timbre-hero-etch.png`, 2400×920, HTTP 200), intro-paragraaf,
+  CTA-knop, en dezelfde h2-opmaak als pag. 573 — secties *Waarom Timbre? ·
+  Hoe het werkt · Alles op je eigen machine · Eerlijk over de grenzen ·
+  Status* ("in ontwikkeling en komt snel"), CTA `/contact/?dienst=timbre`.
+  **Geen zichtbare "MyVideo"-tekst meer op de pagina**; geen GitHub-link.
 - **Menu (Menu1)**: item **MyVideo** → `/myvideo/` als **kind van
   `Diensten`** (item 432) — dus **in de dropdown**, niet los; volgorde
-  MyChat → **MyVideo** → Kinderboeken (Cloud onderaan).
+  MyChat → **MyVideo** → Kinderboeken (Cloud onderaan). Menu-label staat
+  expliciet op `_menu_item_title` = **MyVideo** (anders erft hij de
+  paginatitel en werd het "Timbre — …").
 - **Homepage-tegel** in `wp-content/themes/brainfusion-modern/template-home.php`
   (na de MyChat-tegel, vóór Kinderboeken): 🎬 **MyVideo** — "Ondertitels waarin
   je **ziet wie praat** — elke spreker een eigen naam en kleur. Lokaal op je
   Mac, je video verlaat je machine niet." `php -l` schoon.
-- **Live geverifieerd**: `/` 200 + tegel aanwezig (plek 8) + MyVideo **in de
-  Diensten-dropdown** (MyChat → MyVideo → Kinderboeken); `/myvideo/` 200 met
-  `TIMBRE`-hero; geen PHP-fouten, geen dangling `/timbre`-verwijzingen.
-- **Naamgeving (Patrick's regel)**: **alleen de pagina en de homepage-tegel
-  heten MyVideo**; het merk/branding binnen de pagina is **Timbre**. Tegeleigen
-  `branding/myvideo-landing.html` bestaat nog als MyVideo-variant, maar is
-  **niet** de live content.
+- **Live geverifieerd**: `/` 200 + tegel **MyVideo** (plek 8) + MyVideo **in
+  de Diensten-dropdown**; `/myvideo/` 200, H1 = Timbre, hero-PNG 200,
+  Pentecost-secties aanwezig, geen zichtbare MyVideo-tekst, geen PHP-fouten.
+- **Naamgeving (Patrick's regel)**: **alleen de pagina- en tegelnaam is
+  MyVideo**; al het zichtbare merk/branding op de pagina is **Timbre**.
+  `branding/myvideo-landing.html` (MyVideo-variant) bestaat nog als bestand
+  maar is **niet** live.
 - **WP-CLI-valkuilen (vastgelegd)**: `wp post update --post_content=@file`
   neemt het bestand **niet** (schrijft letterlijk `@/tmp/...` als content) →
   gebruik de **positionele file-arg** `wp post update 872 /tmp/f.html`.
