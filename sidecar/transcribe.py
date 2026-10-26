@@ -69,7 +69,10 @@ def cancelled(job_id: str) -> bool:
 def _patch_hub_for_whisperx() -> None:
     """whisperx 3.3.1 / pyannote predate huggingface_hub ≥0.20, which
     renamed ``use_auth_token`` to ``token``. Patch the module-level
-    ``hf_hub_download`` references both libraries hold."""
+    ``hf_hub_download`` references both libraries hold — the pipeline
+    config loader (pyannote.audio.core.pipeline) AND the model-weights
+    loader (pyannote.audio.core.model; missed by the first patch, which
+    made diarization die with a TypeError on the weights fetch)."""
     import huggingface_hub as hh
 
     orig = hh.hf_hub_download
@@ -79,8 +82,25 @@ def _patch_hub_for_whisperx() -> None:
             kwargs["token"] = kwargs.pop("use_auth_token")
         return orig(*args, **kwargs)
 
+    import pyannote.audio.core.model as pm
     import pyannote.audio.core.pipeline as pl
+    pm.hf_hub_download = patched
     pl.hf_hub_download = patched
+
+
+def _patch_torch_for_pyannote() -> None:
+    """pyannote 3.1 checkpoints predate torch 2.6's safe-unpickler default
+    (``weights_only=True``) and contain a handful of globals (TorchVersion,
+    Specifications, Problem, Resolution), dying with UnpicklingError deep
+    inside lightning's own torch.load binding — a module-attribute
+    monkeypatch does not reach it, but allowlisting the globals does.
+    This sidecar only loads checkpoints published by pyannote that the
+    user explicitly accepted on huggingface.co."""
+    import torch
+    from pyannote.audio.core.task import Problem, Resolution, Specifications
+    from torch.torch_version import TorchVersion
+
+    torch.serialization.add_safe_globals([TorchVersion, Specifications, Problem, Resolution])
 
 
 def run_whisperx(job: dict) -> None:
@@ -108,8 +128,20 @@ def run_whisperx(job: dict) -> None:
     progress(job_id, "asr", 15, "transcribing")
     segments_iter, info = model.transcribe(
         audio_data, language=language, vad_filter=True)
-    segments = [{"start": s.start, "end": s.end, "text": s.text}
-                for s in segments_iter]
+    duration = max(info.duration or 0.0, 0.001)
+    last_pct = 15
+    segments = []
+    for s in segments_iter:
+        segments.append({"start": s.start, "end": s.end, "text": s.text})
+        # ASR spans 15→50 % (align continues at 55): report real progress
+        # so the app's bar moves during the longest stage.
+        pct = int(15 + 35 * min(s.end / duration, 1.0))
+        if pct > last_pct:
+            progress(job_id, "asr", pct, "transcribing")
+            last_pct = pct
+        if cancelled(job_id):
+            fail(job_id, "cancelled")
+            return
     detected = info.language
     result = {"segments": segments, "language": detected}
 
@@ -140,6 +172,7 @@ def run_whisperx(job: dict) -> None:
             try:
                 progress(job_id, "diarize", 70, "diarizing (pyannote)")
                 _patch_hub_for_whisperx()
+                _patch_torch_for_pyannote()
                 pipeline = whisperx.DiarizationPipeline(
                     use_auth_token=token, device=device)
                 diarize_segments = pipeline(
