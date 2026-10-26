@@ -60,6 +60,16 @@ harness/project-documentatie (Nederlands).
   Volledige handoff: `docs/zcode-git-handoff-2026-10-26.md`. **Website-ronde
   2 (in uitvoering): /timbre in de menu als "MyVideo", URL → /myvideo,
   homepage-tegel "MyVideo", géén github-link op de pagina.**
+- **GIT-RESOLUTIE (ZCode, op Patrick's "jij bent de baas over git")**: de
+  snapshot-lijn is met een `ours`-merge (`--allow-unrelated-histories`,
+  `8f2dc8a`) in `main` gegrafd — inhoud = coding-main, snapshots blijven
+  bereikbaar in de historie; daarna **fast-forward gepusht** naar
+  `github.com/amsterdamboomer/MyVideo` (`main = 8f2dc8a`). Geforce of
+  herschreven is er niets; lokale branch `github-snapshot` verwijderd
+  (redundant). **Let op**: de snapshot-commits slepen ~250 MB
+  `target/debug`-binaries mee in de historie (GitHub-warnings ≥ 50 MB) —
+  optionele cleanup via `git filter-repo` later, alleen op verzoek.
+  Afspraak voortaan: **alleen ZCode commit/pusht** in deze repo.
 
 **2026-10-26 (sessie 4) — fase A: Linux-port + packages; fase B: video-maker.**
 
