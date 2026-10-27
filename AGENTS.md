@@ -235,7 +235,27 @@ bijgewerkt (ZCode's taak).**
   groen, release-build + .app-bundle (unsigned) OK.
 - Zie `docs/sessies/2026-10-25.md` voor het complete log + AC-afvinklijst.
 
+### Sessie 7 (2026-10-27) — blogpost Timbre live + Telegram aan
+
+- **Blogpost 883 "Timbre — je ziet wie praat" is LIVE**: Patrick herschreef de
+  door pi gemaakte draft zelf (titel, sectie-volgorde, "Over de namen" naar
+  onderen) en gaf daarna expliciet go. Gepubliceerd als `post_status=publish`,
+  slug `timbre-ondertitels-waar-je-ziet-wie-praat`, categorie **AI**,
+  uitgelichte afbeelding = Timbre-hero (media 877). HTTP 200, staat op
+  `/blog/`. De verouderde "CONCEPT — NIET publiceren"-comment bovenaan de
+  content is verwijderd; titel gelijkgetrokken naar een echte em-dash (het
+  `<title>`-veld toonde `--`, de site zelf `—`).
+- **Telegram-feed weer aangezet** op Patrick's verzoek:
+  `~/.cache/telegram-export/site-config.json` → `channel_dry_run:false`
+  (backup `.bak-pre-live-20261027-*`). Eerst dry-run (exact 1 item), toen
+  echt → **@Brainfusion msg 77**. Let op: draai `site_monitor.py` met
+  `~/.cache/telegram-export/.venv/bin/python3` (systeem-python mist `telethon`).
+- Draftbron bewaard: `branding/blogpost-timbre.html` (pi-versie; de live versie
+  is Patrick's bewerking).
+- Backups: `/root/bfwp-db-pre-timbre-post-20261027-131527.sql` (pbfs2).
+
 ### Open punten
+
 
 1. **E2E-ASR-bewijs**: ✅ afgerond — echte run (large-v3 + diarize) op
    111 min Jitsi-video voltooid met 5 echte sprekers; fixture-bewijs met
