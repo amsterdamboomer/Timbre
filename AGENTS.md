@@ -273,6 +273,12 @@ bijgewerkt (ZCode's taak).**
   decor). Geüpload als **media 889**, uitgelichte afbeelding van post 883.
   Venster toont nu 1200/630 → homepage 800×420 en mobiel 350×184, **volledig
   zichtbaar**. (De oude etch-hero, media 877, blijft de hero van `/myvideo/`.)
+  **Daarna (Patrick): het sprekerpaneel (PAT/RIK/NAN) vervangen door het
+  Timbre-logo** — de poster plakt nu `timbre-emblem.png` (kopie van
+  `MyVideo/branding/renders/timbre-emblem.svg.png`, 800×800 → 400×400, met
+  zachte glow) op de rechterhelft. Media **890** (verving 889, dat is
+  verwijderd); featured image van post 883. Tekst links blijft vrij
+  (eindigt ≤ x=653, logo begint op x=730).
 
 ### Open punten
 
