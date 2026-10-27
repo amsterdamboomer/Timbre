@@ -253,6 +253,16 @@ bijgewerkt (ZCode's taak).**
 - Draftbron bewaard: `branding/blogpost-timbre.html` (pi-versie; de live versie
   is Patrick's bewerking).
 - Backups: `/root/bfwp-db-pre-timbre-post-20261027-131527.sql` (pbfs2).
+- **Telegram-feed daarna weer UIT** (Patrick, zelfde sessie):
+  `channel_dry_run:true` terug (backup `site-config.json.bak-pre-dryrun-*`).
+  Nieuwe posts gaan dus pas na expliciet "go" de deur uit.
+- **Homepage-hero fix**: het venster "De Laatste Blog Post" stond hard op
+  16:9 met `object-fit:cover`, waardoor de brede hero (1200×460) werd
+  afgeknipt. Nu bepaalt `template-home.php` de `aspect-ratio` uit
+  `wp_get_attachment_metadata()` van de uitgelichte afbeelding + `object-fit:
+  contain` (fallback 16/9 zonder thumbnail). Gemeten: venster 800×307 vs
+  afbeelding 2,609 vs 2,608 → **volledig zichtbaar**, ook op mobiel (350×134).
+  Backup: `template-home.php.bak-pre-hero-ratio-20261027-*`; rollback = terugzetten.
 
 ### Open punten
 
