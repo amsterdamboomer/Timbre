@@ -263,6 +263,16 @@ bijgewerkt (ZCode's taak).**
   contain` (fallback 16/9 zonder thumbnail). Gemeten: venster 800×307 vs
   afbeelding 2,609 vs 2,608 → **volledig zichtbaar**, ook op mobiel (350×134).
   Backup: `template-home.php.bak-pre-hero-ratio-20261027-*`; rollback = terugzetten.
+- **Blogpost-poster in de vaste standaard** (Patrick: "hero lijkt niet op onze
+  standaard met 4 pills"): nieuwe generator
+  `Websites/BFWP/blogpost-timbre-je-ziet-wie-praat-poster.py` — 1200×630,
+  `BRAINFUSION · TIMBRE · LOCAL AI`-eyebrow, tweeregelige titel, subtitle,
+  scheidingslijn, **4 pills** (SPEAKER COLOURS / ON-DEVICE ASR / SRT · VTT ·
+  ASS / NO UPLOAD) en als decor het ondertitelpaneel met Okabe-Ito-
+  sprekerskleuren. Tekstbreedtes numeriek gecontroleerd (past naast het
+  decor). Geüpload als **media 889**, uitgelichte afbeelding van post 883.
+  Venster toont nu 1200/630 → homepage 800×420 en mobiel 350×184, **volledig
+  zichtbaar**. (De oude etch-hero, media 877, blijft de hero van `/myvideo/`.)
 
 ### Open punten
 
