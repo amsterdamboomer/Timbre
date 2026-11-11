@@ -6,6 +6,10 @@
 # via scripts/make_icon.sh) — git is code, not data
 /branding/icon/
 
+# Acceptance fixture (regenerate with scripts/make_fixture.sh; fixture.srt
+# IS tracked as the reference)
+/fixtures/fixture.mp4
+
 
 # Local tool state (Mimosa security hook) — any depth
 .mimosa/

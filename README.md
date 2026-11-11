@@ -11,6 +11,21 @@ rename the speakers, and export to SRT/WebVTT/ASS.
 Everything runs locally. The only network traffic is the one-time model
 download you trigger yourself by running a transcription.
 
+## Platform support
+
+| Platform | Status |
+|---|---|
+| **macOS (Apple Silicon)** | ✅ supported & tested |
+| **Linux** (Ubuntu/Debian/Arch, x86_64 + aarch64) | ✅ supported |
+| **Windows** | ❌ **not supported** — not built, not tested, no instructions. We don't support Winblows 🙂 |
+| **Intel Mac** | ❌ not supported (the ASR stack has no macOS-x86 wheels) |
+
+Check your machine before building:
+
+```bash
+./scripts/doctor.sh            # verifies cargo/rustc, ffmpeg/ffprobe, uv — with install hints
+```
+
 ## Features
 
 - **Playback** (FR-1): mp4/mov/mkv/webm/avi + mp3/wav/m4a; play/pause, scrub,
@@ -36,6 +51,7 @@ download you trigger yourself by running a transcription.
 macOS (Apple Silicon) with Homebrew:
 
 ```bash
+./scripts/doctor.sh            # preflight: checks everything below, with hints
 brew install ffmpeg rust      # rustc/cargo + ffmpeg/ffprobe
 brew install uv               # used by the sidecar setup (Python 3.11 venv)
 ```
