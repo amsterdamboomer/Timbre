@@ -77,11 +77,23 @@ fn valid_name(name: &str) -> bool {
 }
 
 /// Apply the prefix pattern (e.g. `{name}: `) to a text. `None` name or a
-/// pattern without `{name}` renders the text unchanged.
+/// pattern without `{name}` renders the text unchanged. Text loaded from
+/// files already carries its prefix (SRT/ASS bake it in) — adding another
+/// would double it ("[Jan]: [Jan]: …"), so any existing prefix for this
+/// speaker, in either bracket style, wins.
 pub fn apply_prefix(pattern: &str, name: Option<&str>, text: &str) -> String {
     match name {
         Some(name) if pattern.contains("{name}") && !name.is_empty() => {
-            format!("{}{}", pattern.replace("{name}", name), text)
+            let prefix = pattern.replace("{name}", name);
+            if text.starts_with(&prefix) {
+                return text.to_string();
+            }
+            let bracketed = format!("[{name}]: ");
+            let plain = format!("{name}: ");
+            if text.starts_with(&bracketed) || text.starts_with(&plain) {
+                return text.to_string();
+            }
+            format!("{prefix}{text}")
         }
         _ => text.to_string(),
     }
@@ -103,6 +115,36 @@ mod tests {
         let s = split_prefix("Patrick: Welcome back to the show.").unwrap();
         assert_eq!(s.name, "Patrick");
         assert_eq!(s.rest, "Welcome back to the show.");
+    }
+
+    /// Loaded files bake prefixes into the cue text — applying the pattern
+    /// again must never double it (the beyond_limits burn showed
+    /// "[Angelos]: [Angelos]: …").
+    #[test]
+    fn apply_prefix_never_doubles_an_existing_prefix() {
+        // Exact pattern already present → unchanged.
+        assert_eq!(
+            apply_prefix("{name}: ", Some("Jan"), "[Jan]: hallo"),
+            "[Jan]: hallo"
+        );
+        // Same name in the other bracket style → unchanged.
+        assert_eq!(
+            apply_prefix("[{name}]: ", Some("Jan"), "[Jan]: hallo"),
+            "[Jan]: hallo"
+        );
+        assert_eq!(
+            apply_prefix("{name}: ", Some("Jan"), "Jan: hallo"),
+            "Jan: hallo"
+        );
+        // A DIFFERENT speaker's prefix in the text still gets this
+        // speaker's prefix added (text is the source of truth).
+        assert_eq!(
+            apply_prefix("{name}: ", Some("Rob"), "[Jan]: hallo"),
+            "Rob: [Jan]: hallo"
+        );
+        // No prefix in the text → added as usual.
+        assert_eq!(apply_prefix("{name}: ", Some("Jan"), "hallo"), "Jan: hallo");
+        assert_eq!(apply_prefix("{name}: ", None, "hallo"), "hallo");
     }
 
     #[test]

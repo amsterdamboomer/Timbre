@@ -713,7 +713,16 @@ impl MyVideoApp {
                                     self.gen_note.clone().unwrap_or_else(|| "Done".into()),
                                     out.display()
                                 ));
-                                self.sub_path = Some(out);
+                                self.sub_path = Some(out.clone());
+                                // CRITICAL: the project file must point at the
+                                // new transcript, or the next app start reloads
+                                // whatever stale subtitle_path it holds (the
+                                // beyond_limits incident: days-old QDN subs
+                                // came back and the speaker work looked gone —
+                                // it wasn't; the SRT/ASS prefixes kept it).
+                                if let Some(project) = &mut self.project {
+                                    project.subtitle_path = Some(out.clone());
+                                }
                             }
                             Err(e) => {
                                 tracing::warn!("transcript save failed: {e:#}");
