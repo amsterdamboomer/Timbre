@@ -36,10 +36,22 @@ pub fn serialize(
     let (w, h) = resolution.unwrap_or((1920, 1080));
     let font_size = ((h as f64 * 0.055).round() as u32).max(12); // QDN SUB_FONT_PCT
     let margin_v = ((h as f64 * 0.05).round() as u32).max(10);
-    let (border_style, outline, shadow, back) = if plate {
-        ("3", "0", "0", "&H00000000")
+    let (border_style, outline_px, shadow_px, outline_col, back_col) = if plate {
+        ("3", "0", "0", "&H00000000", "&H00000000")
     } else {
-        ("1", "2", "1", "&H80000000")
+        ("1", "2", "1", "&H00000000", "&H80000000")
+    };
+    // The Style line MUST carry all 23 fields the Format line declares — a
+    // short line shifts every value one field left inside libass (ScaleY
+    // lands on StrikeOut's slot → invisible zero-height text that parses
+    // without a single warning; see docs + the burn-in skill).
+    let style_line = |name: &str, color: String| {
+        format!(
+            "Style: {name},Arial,{font_size},{primary},{secondary},{outline_col},{back_col},\
+             0,0,0,0,100,100,0,0,{border_style},{outline_px},{shadow_px},2,10,10,{margin_v},1\n",
+            primary = color,
+            secondary = color,
+        )
     };
 
     let mut out = String::new();
@@ -56,18 +68,10 @@ pub fn serialize(
     let style_name = |speaker: &str| format!("Speaker:{speaker}");
     // Default style first, then one per speaker.
     let default_color: [u8; 3] = [255, 255, 255];
-    out.push_str(&format!(
-        "Style: Default,Arial,{font_size},{},{},{back},0,0,0,0,100,100,0,0,{border_style},{outline},{shadow},2,10,10,{margin_v},1\n",
-        format_ass_color(default_color),
-        format_ass_color(default_color)
-    ));
+    out.push_str(&style_line("Default", format_ass_color(default_color)));
     for sp in &doc.speakers {
         let name = style_name(&sp.name);
-        out.push_str(&format!(
-            "Style: {name},Arial,{font_size},{},{},{back},0,0,0,0,100,100,0,0,{border_style},{outline},{shadow},2,10,10,{margin_v},1\n",
-            format_ass_color(sp.color),
-            format_ass_color(sp.color)
-        ));
+        out.push_str(&style_line(&name, format_ass_color(sp.color)));
     }
 
     out.push_str("\n[Events]\n");
@@ -149,6 +153,24 @@ mod tests {
         assert_eq!(format_timestamp(62.5), "0:01:02.50");
         assert_eq!(format_timestamp(3661.99), "1:01:01.99");
         assert_eq!(format_ass_color([0x7F, 0xFF, 0x00]), "&H0000FF7F&");
+    }
+
+    /// Every Style line must carry all 23 fields the Format line declares.
+    /// A short line silently shifts fields inside libass (ScaleY → 0 →
+    /// zero-height text): the burn-in killer, pinned here forever.
+    #[test]
+    fn style_lines_have_all_23_fields() {
+        let mut doc = SubtitleDocument::new();
+        let id = doc.add_generic_speaker();
+        doc.rename_speaker(&id, "Jan");
+        doc.cues.push(Cue::new(0.0, 1.0, "x"));
+        for plate in [true, false] {
+            let ass = serialize(&doc, "{name}: ", Some((1280, 720)), plate).unwrap();
+            for line in ass.lines().filter(|l| l.starts_with("Style: ")) {
+                let fields = line["Style: ".len()..].split(',').count();
+                assert_eq!(fields, 23, "Style line has {fields} of 23 fields: {line}");
+            }
+        }
     }
 
     #[test]

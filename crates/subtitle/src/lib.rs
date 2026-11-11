@@ -95,6 +95,18 @@ pub fn serialize_ass_plate(
     serializers::ass::serialize(doc, prefix_pattern, Some(resolution), true)
 }
 
+/// ASS for burn-in at a given resolution with a chosen backing: `plate`
+/// draws an opaque black box per line (BorderStyle=3); otherwise the text
+/// gets the classic outline (a banner band, if wanted, is drawn by ffmpeg).
+pub fn serialize_ass_sized(
+    doc: &SubtitleDocument,
+    prefix_pattern: &str,
+    resolution: (u32, u32),
+    plate: bool,
+) -> Result<String> {
+    serializers::ass::serialize(doc, prefix_pattern, Some(resolution), plate)
+}
+
 /// Write a serialized document to a path.
 pub fn save_to_file(
     doc: &SubtitleDocument,

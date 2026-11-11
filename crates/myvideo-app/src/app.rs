@@ -527,21 +527,43 @@ impl MyVideoApp {
         }
 
         let plate = self.burn_backing == BackingStyle::Plate;
-        let cues = match rasterize_cues(
-            &doc,
-            self.offset_ms,
+        let ass_program = media_tools::locate::ffmpeg_with_ass();
+        // approved in the editor; the ASS carries names, merges, edits,
+        // offset and per-speaker colours at source resolution.
+        let mut doc_burn = doc.clone();
+        subtitle::apply_offset(&mut doc_burn.cues, self.offset_ms);
+        let ass_text = match subtitle::serialize_ass_sized(
+            &doc_burn,
             &self.settings.prefix_pattern,
+            (w, h),
             plate,
-            w,
-            h,
         ) {
-            Ok(c) => c,
+            Ok(text) => Some(text),
             Err(e) => {
-                self.burn_note = Some(e);
+                self.burn_note = Some(format!("could not serialize subtitles: {e:#}"));
                 return;
             }
         };
-        if cues.is_empty() {
+
+        let cues = if ass_program.is_some() {
+            Vec::new() // libass handles any cue count; no strips needed.
+        } else {
+            match rasterize_cues(
+                &doc,
+                self.offset_ms,
+                &self.settings.prefix_pattern,
+                plate,
+                w,
+                h,
+            ) {
+                Ok(c) => c,
+                Err(e) => {
+                    self.burn_note = Some(e);
+                    return;
+                }
+            }
+        };
+        if cues.is_empty() && ass_program.is_none() {
             self.burn_note = Some("the loaded subtitles have no visible cues".into());
             return;
         }
@@ -552,6 +574,11 @@ impl MyVideoApp {
             width: w,
             height: h,
             backing: self.burn_backing,
+            ass: if ass_program.is_some() {
+                ass_text
+            } else {
+                None
+            },
             cues,
         };
         let total = info.duration;

@@ -11,7 +11,8 @@
 
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
 static FFMPEG: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -125,6 +126,54 @@ pub fn set_ffmpeg(path: PathBuf) {
 /// Override the ffprobe binary path.
 pub fn set_ffprobe(path: PathBuf) {
     *FFPROBE.lock().expect("ffprobe lock") = Some(path);
+}
+
+/// True when this ffmpeg build can render the `ass` filter (libass).
+/// Homebrew's plain ffmpeg 8.x ships WITHOUT libass; the `ffmpeg-full`
+/// keg, Debian/Ubuntu's and Arch's builds all have it.
+fn supports_ass(program: &Path) -> bool {
+    Command::new(program)
+        .env("PATH", augmented_path())
+        .arg("-hide_banner")
+        .arg("-filters")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()
+        .map(|out| {
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .any(|l| l.split_whitespace().nth(1) == Some("ass"))
+        })
+        .unwrap_or(false)
+}
+
+/// Locate an ffmpeg build with libass, preferred for burn-in: the
+/// `ffmpeg-full` keg when installed, else the plain ffmpeg when it
+/// carries the `ass` filter. `None` = only a libass-less build exists
+/// and the caller must fall back to another technique.
+pub fn ffmpeg_with_ass() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(p) = which("ffmpeg-full") {
+        candidates.push(p);
+    }
+    for dir in homebrew_bin_dirs() {
+        // Homebrew's ffmpeg-full keg links into <prefix>/opt/ffmpeg-full.
+        if let Some(prefix) = dir.parent() {
+            let candidate = prefix
+                .join("opt")
+                .join("ffmpeg-full")
+                .join("bin")
+                .join("ffmpeg");
+            candidates.push(candidate);
+        }
+        candidates.push(dir.join("ffmpeg-full"));
+    }
+    if let Ok(p) = ffmpeg() {
+        candidates.push(p);
+    }
+    candidates
+        .into_iter()
+        .find(|c| c.is_file() && supports_ass(c))
 }
 
 fn resolve(name: &'static str, cache: &Mutex<Option<PathBuf>>) -> Result<PathBuf, LocateError> {
