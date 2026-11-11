@@ -6,6 +6,7 @@ use crate::project::Project;
 use crate::render_worker::{RenderEvent, RenderWorker};
 use crate::settings::Settings;
 use eframe::egui;
+use media_tools::burn::{self, BurnSpec};
 use media_tools::render::{BackingStyle, FitMode, RenderSpec, StripInput};
 use player_core::{PlayState, Player};
 use std::future::Future;
@@ -42,6 +43,10 @@ pub enum DialogKind {
     PickImage,
     /// Output mp4 for the video maker, with the suggested file name.
     PickRenderOutput {
+        file_name: String,
+    },
+    /// Output mp4 for burn-in (subtitles into the open video).
+    PickBurnOutput {
         file_name: String,
     },
 }
@@ -109,6 +114,13 @@ pub struct MyVideoApp {
     pub render_progress: Option<u8>,
     pub render_note: Option<String>,
 
+    // Burn-in (session 8): the loaded cues → into the OPEN video itself.
+    pub show_burn_dialog: bool,
+    pub burn_backing: BackingStyle,
+    pub burn: Option<RenderWorker>,
+    pub burn_progress: Option<u8>,
+    pub burn_note: Option<String>,
+
     // Native file dialogs (async sheets — see DialogKind)
     pub dialog_request: Option<DialogKind>,
     dialog_future: Option<(DialogKind, DialogFuture)>,
@@ -158,6 +170,11 @@ impl MyVideoApp {
             render: None,
             render_progress: None,
             render_note: None,
+            show_burn_dialog: false,
+            burn_backing: BackingStyle::Banner,
+            burn: None,
+            burn_progress: None,
+            burn_note: None,
             dialog_request: None,
             dialog_future: None,
             last_autosave: Instant::now(),
@@ -206,6 +223,11 @@ impl MyVideoApp {
             render: None,
             render_progress: None,
             render_note: None,
+            show_burn_dialog: false,
+            burn_backing: BackingStyle::Banner,
+            burn: None,
+            burn_progress: None,
+            burn_note: None,
             dialog_request: None,
             dialog_future: None,
             last_autosave: Instant::now(),
@@ -441,73 +463,21 @@ impl MyVideoApp {
             (1280u32, 720u32)
         };
 
-        // Rasterize the cues (offset applied) into strip PNGs.
-        let Ok(font_path) = media_tools::textstrip::find_font() else {
-            self.render_note =
-                Some("no usable font found — set MYVIDEO_FONT to a .ttf file".into());
-            return;
-        };
-        let font_bytes = match std::fs::read(&font_path) {
-            Ok(b) => b,
-            Err(e) => {
-                self.render_note = Some(format!("could not read the font: {e}"));
-                return;
-            }
-        };
-        let font_px = ((h as f64 * 0.055).round() as f32).max(12.0); // QDN SUB_FONT_PCT
-        let margin_v = ((h as f64 * 0.05).round() as u32).max(10);
-        let max_w = (w as f32) * 0.92;
         let plate = self.render_backing == BackingStyle::Plate;
-
-        let strip_dir = std::env::temp_dir().join("myvideo-render");
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis())
-            .unwrap_or(0);
-        let mut doc = doc;
-        subtitle::apply_offset(&mut doc.cues, self.offset_ms);
-        let mut cues = Vec::new();
-        for (i, cue) in doc.cues.iter().enumerate() {
-            let text = subtitle::render_cue_text(cue, &self.settings.prefix_pattern);
-            if text.trim().is_empty() {
-                continue;
-            }
-            let color = cue
-                .speaker_id
-                .as_deref()
-                .and_then(|id| doc.speakers.iter().find(|s| s.id == id))
-                .map(|s| s.color)
-                .unwrap_or([255, 255, 255]);
-            let strip = match media_tools::textstrip::render_strip(
-                &font_bytes,
-                &text,
-                color,
-                plate,
-                font_px,
-                max_w,
-            ) {
-                Ok(s) => s,
-                Err(e) => {
-                    self.render_note = Some(format!("could not rasterize subtitles: {e:#}"));
-                    return;
-                }
-            };
-            if strip.width == 0 || strip.height == 0 {
-                continue;
-            }
-            let png = strip_dir.join(format!("{stamp}-{i}.png"));
-            if let Err(e) = media_tools::textstrip::write_png(&png, &strip) {
-                self.render_note = Some(format!("could not write strip: {e:#}"));
+        let cues = match rasterize_cues(
+            &doc,
+            self.offset_ms,
+            &self.settings.prefix_pattern,
+            plate,
+            w,
+            h,
+        ) {
+            Ok(c) => c,
+            Err(e) => {
+                self.render_note = Some(e);
                 return;
             }
-            cues.push(StripInput {
-                png,
-                start: cue.start,
-                end: cue.end,
-                x: (w.saturating_sub(strip.width)) / 2,
-                y: h.saturating_sub(strip.height + margin_v),
-            });
-        }
+        };
         if cues.is_empty() {
             self.render_note = Some("the loaded subtitles have no visible cues".into());
             return;
@@ -529,6 +499,69 @@ impl MyVideoApp {
         self.render_progress = Some(0);
         self.render_note = None;
         self.render = Some(RenderWorker::start(spec, total));
+    }
+
+    /// Burn the loaded cues into the OPEN video (session 8): rasterize the
+    /// speaker-coloured strips for the source resolution, then run ffmpeg
+    /// on a worker thread — frames pass through, audio is stream-copied.
+    /// The user approves the cues in the 📝 Cues editor first; exactly what
+    /// is loaded (names, merges, edits, offset) is what gets burned.
+    fn start_burn(&mut self, output: PathBuf) {
+        let Some(video) = self.media_path.clone() else {
+            return;
+        };
+        let Some(doc) = self.subs.clone() else {
+            return;
+        };
+        let info = match media_tools::probe::probe(&video) {
+            Ok(info) => info,
+            Err(e) => {
+                self.burn_note = Some(format!("could not probe the video: {e:#}"));
+                return;
+            }
+        };
+        let (w, h) = (info.width, info.height);
+        if w == 0 || h == 0 {
+            self.burn_note = Some("the open file has no video track to burn into".into());
+            return;
+        }
+
+        let plate = self.burn_backing == BackingStyle::Plate;
+        let cues = match rasterize_cues(
+            &doc,
+            self.offset_ms,
+            &self.settings.prefix_pattern,
+            plate,
+            w,
+            h,
+        ) {
+            Ok(c) => c,
+            Err(e) => {
+                self.burn_note = Some(e);
+                return;
+            }
+        };
+        if cues.is_empty() {
+            self.burn_note = Some("the loaded subtitles have no visible cues".into());
+            return;
+        }
+
+        let spec = BurnSpec {
+            video,
+            output,
+            width: w,
+            height: h,
+            backing: self.burn_backing,
+            cues,
+        };
+        let total = info.duration;
+        self.burn_progress = Some(0);
+        self.burn_note = None;
+        let output = spec.output.clone();
+        self.burn = Some(RenderWorker::start_job(
+            Box::new(move |cancel, progress| burn::burn(&spec, total, cancel, progress)),
+            output,
+        ));
     }
 
     /// Drain render-worker events (call once per UI frame).
@@ -555,6 +588,33 @@ impl MyVideoApp {
         // thread; a cancelled worker is kept until the user closes/reuses.
         if self.render.as_ref().is_some_and(|w| !w.is_running()) && self.render_progress.is_none() {
             self.render = None;
+        }
+    }
+
+    /// Drain burn-worker events (call once per UI frame).
+    pub fn pump_burn(&mut self) {
+        let events = self.burn.as_ref().map(|w| w.poll()).unwrap_or_default();
+        for ev in events {
+            match ev {
+                RenderEvent::Progress { percent } => self.burn_progress = Some(percent),
+                RenderEvent::Done { output } => {
+                    self.burn_note = Some(format!("video written: {}", output.display()));
+                    self.burn_progress = None;
+                }
+                RenderEvent::Failed { message } => {
+                    self.burn_note = Some(if message.contains("cancelled") {
+                        "burn cancelled".to_string()
+                    } else {
+                        format!("burn failed: {message}")
+                    });
+                    self.burn_progress = None;
+                }
+            }
+        }
+        // Finished worker (Done/Failed delivered) is dropped, joining its
+        // thread; a cancelled worker is kept until the user closes/reuses.
+        if self.burn.as_ref().is_some_and(|w| !w.is_running()) && self.burn_progress.is_none() {
+            self.burn = None;
         }
     }
 
@@ -678,7 +738,8 @@ impl MyVideoApp {
             let mut dialog = rfd::AsyncFileDialog::new();
             let suggested = match &kind {
                 DialogKind::Export { file_name, .. }
-                | DialogKind::PickRenderOutput { file_name } => Some(file_name),
+                | DialogKind::PickRenderOutput { file_name }
+                | DialogKind::PickBurnOutput { file_name } => Some(file_name),
                 _ => None,
             };
             if let Some(name) = suggested {
@@ -691,7 +752,8 @@ impl MyVideoApp {
                 DialogKind::PickImage => dialog.add_filter("Image", IMAGE_EXTS),
                 DialogKind::Export { .. }
                 | DialogKind::PickSidecarRoot
-                | DialogKind::PickRenderOutput { .. } => dialog,
+                | DialogKind::PickRenderOutput { .. }
+                | DialogKind::PickBurnOutput { .. } => dialog,
             };
             // Unify all three opaque future types behind one box.
             enum Pick {
@@ -707,7 +769,9 @@ impl MyVideoApp {
                 }
             }
             let pick = match kind {
-                DialogKind::Export { .. } | DialogKind::PickRenderOutput { .. } => Pick::Save,
+                DialogKind::Export { .. }
+                | DialogKind::PickRenderOutput { .. }
+                | DialogKind::PickBurnOutput { .. } => Pick::Save,
                 DialogKind::PickSidecarRoot => Pick::Folder,
                 _ => Pick::File,
             };
@@ -760,6 +824,7 @@ impl MyVideoApp {
             },
             DialogKind::PickImage => self.render_image = Some(path),
             DialogKind::PickRenderOutput { .. } => self.start_render(path),
+            DialogKind::PickBurnOutput { .. } => self.start_burn(path),
             DialogKind::PickSidecarRoot => {
                 self.settings.sidecar_root = Some(path.clone());
                 if let Err(e) = self.settings.save() {
@@ -917,6 +982,61 @@ impl MyVideoApp {
     }
 }
 
+/// Rasterize the document's cues (offset applied) into transparent PNG
+/// strips positioned for a `w×h` frame: centred horizontally, bottom
+/// margin 5%, wrap width 92%. Shared by the video maker and burn-in so
+/// both render identical text. Errors are user-presentable strings.
+fn rasterize_cues(
+    doc: &subtitle::SubtitleDocument,
+    offset_ms: i64,
+    prefix_pattern: &str,
+    plate: bool,
+    w: u32,
+    h: u32,
+) -> Result<Vec<StripInput>, String> {
+    let Ok(font_path) = media_tools::textstrip::find_font() else {
+        return Err("no usable font found — set MYVIDEO_FONT to a .ttf file".into());
+    };
+    let font_bytes =
+        std::fs::read(&font_path).map_err(|e| format!("could not read the font: {e}"))?;
+    let font_px = ((h as f64 * 0.055).round() as f32).max(12.0); // QDN SUB_FONT_PCT
+    let margin_v = ((h as f64 * 0.05).round() as u32).max(10);
+    let max_w = (w as f32) * 0.92;
+
+    let strip_dir = std::env::temp_dir().join("myvideo-render");
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let mut doc = doc.clone();
+    subtitle::apply_offset(&mut doc.cues, offset_ms);
+    let mut cues = Vec::new();
+    for (i, cue) in doc.cues.iter().enumerate() {
+        let text = subtitle::render_cue_text(cue, prefix_pattern);
+        if text.trim().is_empty() {
+            continue;
+        }
+        let color = doc.cue_color(cue);
+        let strip =
+            media_tools::textstrip::render_strip(&font_bytes, &text, color, plate, font_px, max_w)
+                .map_err(|e| format!("could not rasterize subtitles: {e:#}"))?;
+        if strip.width == 0 || strip.height == 0 {
+            continue;
+        }
+        let png = strip_dir.join(format!("{stamp}-{i}.png"));
+        media_tools::textstrip::write_png(&png, &strip)
+            .map_err(|e| format!("could not write strip: {e:#}"))?;
+        cues.push(StripInput {
+            png,
+            start: cue.start,
+            end: cue.end,
+            x: (w.saturating_sub(strip.width)) / 2,
+            y: h.saturating_sub(strip.height + margin_v),
+        });
+    }
+    Ok(cues)
+}
+
 /// Resolve recorded speaker merges to their final targets: `3→1, 4→3`
 /// becomes `3→1, 4→1`. Cycles (corrupt data) drop the offending entries
 /// rather than looping forever.
@@ -1008,6 +1128,7 @@ impl eframe::App for MyVideoApp {
         self.handle_shortcuts(&ctx);
         self.pump_generation();
         self.pump_render();
+        self.pump_burn();
         self.poll_dialogs(&ctx);
         self.autosave_tick();
 
@@ -1016,6 +1137,7 @@ impl eframe::App for MyVideoApp {
         if self.gen_progress.is_some()
             || !self.gen_queue.is_empty()
             || self.render_progress.is_some()
+            || self.burn_progress.is_some()
         {
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
@@ -1129,6 +1251,50 @@ mod tests {
             .all(|c| c.speaker_name.as_deref() == Some("Rob")));
         let colors: Vec<_> = doc.cues.iter().map(|c| doc.cue_color(c)).collect();
         assert_eq!(colors[0], colors[1], "both cues share Rob's color");
+    }
+
+    /// Burn-in rasterization: per-speaker colours, bottom-centre position
+    /// math and the display offset applied to the strip windows.
+    #[test]
+    fn rasterize_cues_colors_positions_and_offset() {
+        let mut doc = subtitle::SubtitleDocument::new();
+        let a = doc.ensure_speaker("spk_a", "Rob");
+        let b = doc.ensure_speaker("spk_b", "Nan");
+        let mut cue_a = subtitle::Cue::new(10.0, 12.0, "hallo");
+        cue_a.speaker_id = Some(a.clone());
+        cue_a.speaker_name = Some("Rob".into());
+        let mut cue_b = subtitle::Cue::new(12.0, 14.0, "hoi");
+        cue_b.speaker_id = Some(b.clone());
+        cue_b.speaker_name = Some("Nan".into());
+        doc.cues.push(cue_a);
+        doc.cues.push(cue_b);
+
+        let (w, h) = (640u32, 360u32);
+        let cues = rasterize_cues(&doc, 500, "{name}: {text}", false, w, h).expect("rasterize");
+        assert_eq!(cues.len(), 2, "both cues rasterized");
+        // Offset 500 ms shifts both windows later.
+        assert!(
+            (cues[0].start - 10.5).abs() < 0.01,
+            "offset applied to start"
+        );
+        assert!((cues[0].end - 12.5).abs() < 0.01, "offset applied to end");
+        // Bottom-centred: x centred, y = h − strip − 5% margin (18 px).
+        assert!(
+            cues[0].x > 0 && cues[0].x < w / 2,
+            "roughly centred: {}",
+            cues[0].x
+        );
+        assert!(
+            cues[1].y <= h - 18,
+            "sits above the bottom margin: {}",
+            cues[1].y
+        );
+
+        // Strips exist on disk and are non-empty PNGs.
+        for c in &cues {
+            let meta = std::fs::metadata(&c.png).expect("strip png exists");
+            assert!(meta.len() > 0, "non-empty strip: {}", c.png.display());
+        }
     }
 
     /// Cue text edits are written back to the loaded subtitle file raw:

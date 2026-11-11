@@ -60,6 +60,9 @@ pub fn layout(app: &mut MyVideoApp, ui: &mut egui::Ui, ctx: &egui::Context) {
     if app.show_render_dialog {
         render_window(app, ctx);
     }
+    if app.show_burn_dialog {
+        burn_window(app, ctx);
+    }
 }
 
 // ── Drag & drop (FR-2/FR-6) ───────────────────────────────────────────────
@@ -261,6 +264,14 @@ fn controls(app: &mut MyVideoApp, ui: &mut egui::Ui, ctx: &egui::Context) {
         }
         if ui.button("🎬 Video…").clicked() {
             app.show_render_dialog = true;
+        }
+        // Burn-in (session 8): the loaded cues → into the open video.
+        // Grayed out until a video AND subtitles are loaded — approval of
+        // the cues (📝 Cues editor) is the gate before burning.
+        let burn_ready = app.media_path.is_some() && app.subs.is_some();
+        let burn_resp = ui.add_enabled(burn_ready, egui::Button::new("🔥 Burn-in…"));
+        if burn_resp.clicked() {
+            app.show_burn_dialog = true;
         }
         // Always visible (discoverability): grayed out until subtitles are
         // loaded — the E shortcut still opens the (empty) editor. The ✓
@@ -1013,6 +1024,103 @@ fn render_window(app: &mut MyVideoApp, ctx: &egui::Context) {
     app.show_render_dialog = open;
 }
 
+/// The burn-in approval dialog: shows exactly what will be baked into the
+/// open video (cue count, speakers, backing) and only starts after an
+/// explicit pick of the output file — reviewing the cues in 📝 Cues is the
+/// approval step; this window makes the consequences visible.
+fn burn_window(app: &mut MyVideoApp, ctx: &egui::Context) {
+    use media_tools::render::BackingStyle;
+    let mut open = app.show_burn_dialog;
+    egui::Window::new("Burn subtitles into video")
+        .open(&mut open)
+        .default_width(460.0)
+        .show(ctx, |ui| {
+            ui.label(
+                "Bake the coloured speaker subtitles into the OPEN video. \
+                 A new mp4 is written next to it — the original stays untouched.",
+            );
+
+            ui.horizontal(|ui| {
+                ui.label("Video:");
+                ui.add(
+                    egui::Label::new(egui::RichText::new(path_label(&app.media_path)).weak())
+                        .truncate()
+                        .sense(egui::Sense::hover()),
+                );
+            });
+
+            if let Some(doc) = &app.subs {
+                let speakers: Vec<&str> = doc.speakers.iter().map(|s| s.name.as_str()).collect();
+                ui.small(format!(
+                    "{} cues, {} speaker{}: {}",
+                    doc.cues.len(),
+                    speakers.len(),
+                    if speakers.len() == 1 { "" } else { "s" },
+                    speakers.join(", ")
+                ));
+            }
+
+            ui.separator();
+            ui.horizontal(|ui| {
+                ui.label("Subtitle backing:");
+                egui::ComboBox::from_id_salt("burn_backing")
+                    .selected_text(backing_label(app.burn_backing))
+                    .show_ui(ui, |ui| {
+                        for b in [
+                            BackingStyle::Banner,
+                            BackingStyle::Plate,
+                            BackingStyle::None,
+                        ] {
+                            if ui
+                                .selectable_label(app.burn_backing == b, backing_label(b))
+                                .clicked()
+                            {
+                                app.burn_backing = b;
+                            }
+                        }
+                    });
+            });
+            ui.small(
+                "Plate = opaque black box behind every line; banner = \
+                 semi-transparent band across the bottom.",
+            );
+
+            ui.separator();
+            ui.small(
+                "This burns exactly the cues you see now — your renames, \
+                 merges, text edits and the subtitle offset included. \
+                 Check them in 📝 Cues first.",
+            );
+
+            let ready = app.media_path.is_some() && app.subs.is_some() && app.burn.is_none();
+            let burn_resp = ui.add_enabled(ready, egui::Button::new("Burn into video…"));
+            if burn_resp.clicked() {
+                let stem = app
+                    .media_path
+                    .as_ref()
+                    .and_then(|p| p.file_stem())
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "timbre".into());
+                app.dialog_request = Some(crate::app::DialogKind::PickBurnOutput {
+                    file_name: format!("{stem} (timbre).mp4"),
+                });
+            }
+
+            if let Some(percent) = app.burn_progress {
+                ui.add(egui::ProgressBar::new(f32::from(percent) / 100.0).show_percentage());
+                if ui.button("Cancel").clicked() {
+                    if let Some(worker) = &app.burn {
+                        worker.cancel();
+                    }
+                }
+            }
+            if let Some(note) = &app.burn_note {
+                ui.small(note);
+            }
+        });
+    app.show_burn_dialog = open;
+}
+
 fn icon_ok(is_error: &Option<String>) -> &'static str {
     if is_error.is_some() {
         "⚠"
@@ -1386,5 +1494,29 @@ mod ui_tests {
             "after E post-click: show_cue_editor={} (false = E suppressed by button focus)",
             app.show_cue_editor
         );
+    }
+
+    /// The burn-in approval window paints with the real state (video +
+    /// cues + speakers) and shows progress while a burn job reports it.
+    /// A frame with the window open must not panic — it is the last thing
+    /// the user sees before committing to a full re-encode.
+    #[test]
+    fn burn_window_paints_with_state_and_progress() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_subs();
+        app.media_path = Some(PathBuf::from("/tmp/voorbeeld.mp4"));
+        app.show_burn_dialog = true;
+
+        for _ in 0..3 {
+            frame(&mut app, &ctx, vec![]);
+        }
+        assert!(app.show_burn_dialog, "window stays open while painting");
+
+        // Progress + note render (the worker path is media-tools tested).
+        app.burn_progress = Some(42);
+        frame(&mut app, &ctx, vec![]);
+        app.burn_note = Some("video written: /tmp/voorbeeld (timbre).mp4".into());
+        frame(&mut app, &ctx, vec![]);
+        assert!(app.show_burn_dialog);
     }
 }

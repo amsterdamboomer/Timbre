@@ -7,6 +7,7 @@
 //! All processes are started with a **literal** program name plus
 //! [`locate::augmented_path`] — no shell, no dynamically-built executable.
 
+pub mod burn;
 pub mod locate;
 pub mod probe;
 pub mod render;

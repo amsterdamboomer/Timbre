@@ -268,12 +268,12 @@ pub fn render(
 }
 
 /// `out_time_us=` lines from `-progress pipe:1` (microseconds).
-fn parse_out_time(line: &str) -> Option<f64> {
+pub(crate) fn parse_out_time(line: &str) -> Option<f64> {
     let rest = line.strip_prefix("out_time_us=")?.trim();
     rest.parse::<f64>().ok().map(|us| us / 1_000_000.0)
 }
 
-fn finish(status: std::io::Result<std::process::ExitStatus>) -> Result<()> {
+pub(crate) fn finish(status: std::io::Result<std::process::ExitStatus>) -> Result<()> {
     match status {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => Err(anyhow::anyhow!(

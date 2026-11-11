@@ -23,21 +23,33 @@ pub struct RenderWorker {
     join: Option<std::thread::JoinHandle<()>>,
 }
 
+/// A generic render job: the ffmpeg work runs on the worker thread and
+/// reports 0.0–1.0 progress; the shared cancel flag kills the child on
+/// cancel. Both the video maker and the burn-in job use this shape.
+pub type RenderJob = Box<dyn FnOnce(&AtomicBool, &mut dyn FnMut(f64)) -> anyhow::Result<()> + Send>;
+
 impl RenderWorker {
-    /// Start one render. `total` is the effective output duration in
-    /// seconds (progress denominator).
+    /// Start the video-maker render (audio + image + cue strips → mp4).
     pub fn start(spec: RenderSpec, total: f64) -> RenderWorker {
+        let output = spec.output.clone();
+        Self::start_job(
+            Box::new(move |cancel, progress| render::render(&spec, total, cancel, progress)),
+            output,
+        )
+    }
+
+    /// Start one generic job. The job computes its own progress fractions.
+    pub fn start_job(job: RenderJob, output: PathBuf) -> RenderWorker {
         let (tx, rx) = std::sync::mpsc::channel::<RenderEvent>();
         let cancel = Arc::new(AtomicBool::new(false));
         let running = Arc::new(AtomicBool::new(true));
         let cancel_t = cancel.clone();
         let running_t = running.clone();
-        let output = spec.output.clone();
         let join = std::thread::Builder::new()
             .name("myvideo-render-worker".into())
             .spawn(move || {
                 let mut last_percent: u8 = 0;
-                let outcome = render::render(&spec, total, &cancel_t, |frac| {
+                let outcome = job(&cancel_t, &mut |frac| {
                     let percent = (frac * 100.0).round() as u8;
                     if percent > last_percent {
                         last_percent = percent;
