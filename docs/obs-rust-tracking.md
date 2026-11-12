@@ -1,0 +1,304 @@
+# OBS-Studio-Rust — installatie, Zoom→Timbre-pijplijn en issue-tracking
+
+Doel: een Zoom-meeting opnemen met de Rust-editie van OBS (Zach Vorhies /
+obs-rust), de opname door Timbre halen voor sprekerherkenning + ondertitels,
+en eventuele OBS-problemen gecontroleerd terugmelden (issue/PR) aan
+`obs-rust/obs-studio` onder GitHub-account **amsterdamboomer**.
+
+## 1. Herkomst en installatie (2026-11-04)
+
+| Item | Waarde |
+|---|---|
+| Repo | `github.com/obs-rust/obs-studio` (GEEN `obsproject/obs-studio`) |
+| Branch | `master` (shallow clone, `--depth 1`) |
+| Lokale repo | `OBS-Stusio-RUST/` (subdir zoals door Patrick aangemaakt) |
+| Release | `obs-studio-rust-v1.0.0` (2026-11-01) |
+| Artefact | `OBS-Studio-Rust-1.0.0-macos-arm64.dmg` (218 MB) |
+| SHA256 | `ce528d7066c0c43e665d16cde5d67e7a3ae9f233add4e4d631e43b32f51173f6` (matcht SHA256SUMS) |
+| Signing | Developer ID Application: Zachary Vorhies (NCFFSNX26D), hardened runtime, **notarized** |
+| Gatekeeper | `spctl`: accepted / `source=Notarized Developer ID` |
+| `codesign --verify --deep --strict` | valid on disk + satisfies Designated Requirement |
+| Geïnstalleerd | `/Applications/OBS-Studio-Rust.app` |
+| Versie | `OBS-Studio-Rust 1.0.0 (based on OBS 33.0.0-beta6-2803-g7dcabc390)` |
+| App-bundle-id | `io.github.obs_rust.OBSStudioRust` |
+| Config/logs | `~/Library/Application Support/obs-studio-rust/` (**niet** `obs-studio/`) |
+
+Build-from-source is bewust niet gedaan: de repo is een hybride Rust/C++-build
+met een eigen toolchain (`soldr`, `uv run`, `./lint`, cmocka/Docker-Tier2).
+De notarized release-DMG geeft exact dezelfde binary zonder uren toolchain-werk.
+Wel is de shallow clone aanwezig voor brononderzoek en voor het maken van
+gecontroleerde fixes/PR's.
+
+## 2. Eerste start — macOS-permissies
+
+Bij de eerste start logt OBS (zie logbestand in de map hierboven):
+
+```
+[macOS] Permission for audio device access denied.
+[macOS] Permission for video device access denied.
+[macOS] Permission for input monitoring denied.
+[macOS] Permission for screen capture denied.
+```
+
+Te verlenen in Systeeminstellingen → Privacy en beveiliging:
+- **Schermopname** (Screen & System Audio Recording) — verplicht voor het
+  vastleggen van het Zoom-venster én voor **systeemgeluid** (de stemmen van de
+  andere deelnemers).
+- **Microfoon** — verplicht voor Patrick's eigen stem.
+- **Invoerbewaking** (Input Monitoring) — alleen nodig voor sneltoetsen/global
+  hotkeys; niet vereist om op te nemen.
+- **Camera** — alleen nodig als we een camera-bron toevoegen.
+
+Na toekennen OBS volledig herstarten (TCC wordt bij processtart gelezen).
+
+## 3. Analyse: volle resolutie of verkleinen voor Timbre?
+
+Bron: Timbre-codetree.
+
+1. ASR-extractie — `crates/media-tools/src/lib.rs:28`:
+   ```
+   ffmpeg -i IN -vn -ar 16000 -ac 1 -f wav -c:a pcm_s16le
+   ```
+   Alleen **audio** gaat naar de ASR/diarization. Video-resolutie heeft dus
+   **nul** invloed op transcriptie- of sprekerkwaliteit.
+
+2. Weergave/decode — `crates/player-core/src/session.rs:38-48`:
+   `-map 0:v:0`, filter `scale=out_color_matrix=bt709` (kleurmatrix, géén
+   resolutie-downscale), uitvoer `rawvideo` RGBA op **volledige** resolutie.
+   Bij 1080p ≈ 8 MB/frame, prima. Bij 4K ≈ 33 MB/frame door de pipe — dat kan
+   op een M-serie nog steeds, maar is onnodig zwaar; hardware-decode is opt-in
+   (`MYVIDEO_HWACCEL=1`, VideoToolbox, alleen macOS).
+
+**Advies: opnemen op 1080p en origineel laten.** Zoom levert sowieso maximaal
+1080p voor de spreker/galerij-weergave, dus 1080p is het natuurlijke plafond en
+geen concessie. Niet verkleinen. Alleen als er ooit 1440p/4K wordt opgenomen:
+voor weergave-comfort verkleinen naar 1080p/1440p met ffmpeg, maar dat is puur
+UX, geen correctheid.
+
+## 4. Analyse: eerst ondertitels genereren of niet?
+
+**Nee — geen ondertitels vooraf genereren.** Timbre doet zelf:
+- audio-extractie (16 kHz mono),
+- ASR (WhisperX → faster-whisper fallback),
+- diarization (pyannote) → sprekerlabels,
+- eigen SRT/VTT/ASS-export.
+
+Een vooraf gegenereerd subtitle-bestand wordt door Timbre niet ingelezen als
+ASR-bron; het is dus verloren werk. Patrick's aanname (vol formaat, geen
+ondertitel) is correct.
+
+## 5. De echte valkuil: audiotrack-selectie (OBS multi-track)
+
+- Timbre's extractie gebruikt `ffmpeg -i IN -vn ...` **zonder `-map`** → pakt
+  de **eerste** audiostream (`0:a:0`). De videomaker gebruikt expliciet
+  `-map 0:a:0` (`crates/media-tools/src/render.rs:176`).
+- OBS kan tot 6 audiosporen opnemen. Zodra mic en systeemgeluid op
+  **verschillende** sporen staan, hoort Timbre alleen spoor 1.
+
+Voor een Zoom-opname wil je álle stemmen (remote deelnemers via systeemgeluid
++ Patrick via mic) in **één** spoor hebben, zodat diarization ze kan scheiden.
+
+Aanbevolen opname-instellingen:
+- **Uitvoer → Eenvoudig (Simple)** modus: OBS mixt alle audiobronnen naar één
+  track. Dit is de veiligste keuze voor Timbre.
+- Of Geavanceerd (Advanced) met **alleen track 1** aangevinkt: ook dan mixt OBS
+  alles naar track 1.
+- Wil je tóch multi-track opnemen (bijv. voor nabewerking): meng vóór Timbre
+  met
+  `ffmpeg -i in.mkv -filter_complex amix=inputs=N -c:v copy out.mp4`,
+  of map expliciet het juiste spoor.
+
+Container: `.mkv` is het veiligst tijdens opnemen (crash-bestendig); Timbre
+probeert en decodeert mkv prima. Wil je zekerheid, remux na afloop naar mp4
+met `-c copy` (geen kwaliteitsverlies, secondenwerk).
+
+## 6. Aanbevolen Zoom→Timbre-werkstroom
+
+1. OBS: scène met **Vensteropname** (Zoom-venster) of **Beeldschermopname**,
+   plus **Audio-uitvoeropname** (desktop) en **Audio-invoeropname** (mic).
+2. Uitvoer: Simple, 1080p, 30 fps, encoder Apple VT H.264 hardware, MKV.
+3. Opnemen → stoppen → bestand in een map naar keuze.
+4. Timbre: video erin slepen → Generate (taal nl/en, diarize aan) → sprekers
+   hernoemen/samenvoegen → exporteren.
+
+## 7. Issue-tracking voor obs-rust/obs-studio
+
+Werkwijze (onder account **amsterdamboomer**, via `gh`):
+
+1. **Reproduceren** op deze machine; noteer OBS-versie, macOS-versie en de
+   exacte stappen. Log bewaren uit
+   `~/Library/Application Support/obs-studio-rust/logs/`.
+2. **Zoeken naar duplicaten** vóór melden:
+   `gh issue list -R obs-rust/obs-studio --search "<trefwoord>" --state all`
+3. **Issue** met template (bug report) — feiten, geen speculatie; logfragment
+   en repro-stappen. Repo-conventie: issue claimen vóór werk, en de
+   `obs-worker`-skill volgen bij het maken van een fix
+   (`.claude/skills/obs-worker/SKILL.md` in de repo).
+4. **Fix**: branch vanaf `origin/master`, RED-test eerst, dan GREEN, `./lint`
+   groen, PR naar `master`. `docs/features.md` bijwerken bij user-visible
+   wijziging. Nooit bestaande C-tests of publieke headers aanpassen.
+5. Vastleggen in de logtabel hieronder; pas na expliciet "go" van Patrick
+   daadwerkelijk een issue of PR openen op GitHub.
+
+### Logtabel
+
+| Datum | Symptoom | Repro | Status | Issue/PR |
+|---|---|---|---|---|
+| 2026-11-04 | Eerste start: TCC-permissies geweigerd (verwacht) | app starten | opgelost — alle vier permissies verleend, log zegt `granted` | — |
+| 2026-11-04 | `deepseek-v4-flash:cloud` verwees naar retired remote model | `ollama show deepseek-v4-flash:cloud` | opgelost (niet OBS-gerelateerd) | — |
+| 2026-11-04 | "Desktop Audio" (`coreaudio_output_capture`, default) levert **stilte** bij systeemgeluid | source toevoegen, toon afspelen, meten | **verklaard** — bond aan BlackHole 16ch (niets voedt die); oplossing = `sck_audio_capture` | kandidaat: UI-waarschuwing |
+| 2026-11-04 | `screen_capture` (ScreenCaptureKit) levert **zwart beeld** (YAVG=16) op de AirPlay-display; `display_capture` werkt (YAVG≈68) | zie §9 | **open** | kandidaat upstream issue A |
+| 2026-11-04 | `screen_capture` display-lijst bevat een lege eerste entry (`' '`, uuid `''`) die standaard gekozen wordt → stil zwart beeld | `GetInputPropertiesListPropertyItems … display_uuid` | **open** | kandidaat upstream issue A (zelfde melding) |
+
+## 9. Testresultaten 2026-11-04 (bewijs)
+
+Alle tests via obs-websocket v5 (poort 4455), opnemen met Simple output,
+1080p60, AAC 48 kHz stereo, naar `/Users/patrickbomer/Movies/`.
+
+| # | Opstelling | Video (YAVG) | Audio | Conclusie |
+|---|---|---|---|---|
+| 1 | alleen `Mic/Aux` | zwart (16) | max −2.6 dB | mic werkt |
+| 2 | `coreaudio_output_capture` ("Desktop Audio") + toon | — | **0.0000 / −inf** | **faalt** |
+| 3 | `screen_capture` + `capture_audio:true` | zwart (16) | 0.0000 / −inf | faalt |
+| 4 | `sck_audio_capture` type 0 + toon | — | 0.0884 / **−21.1 dBFS** | **werkt** |
+| 5 | `display_capture` | **68.8** | — | **werkt** |
+| 6 | `screen_capture` met expliciete AirPlay-`display_uuid` | zwart (16) | — | faalt (SCK op AirPlay) |
+| 7 | eindopstelling: `display_capture` + `sck_audio_capture`(type 0) + `Mic/Aux` | **68.4** | max −20.1 dB, 440 Hz-band −21.1 dB | **volledig werkend** |
+
+Bewijsbestanden (laatste = eindopstelling):
+```
+~/Movies/2026-11-04 15-25-41.mov   mic-only
+~/Movies/2026-11-04 15-26-10.mov   desktop-audio faalt
+~/Movies/2026-11-04 15-26-37.mov   screen_capture faalt
+~/Movies/2026-11-04 15-27-03.mov   sck_audio_capture werkt
+~/Movies/2026-11-04 15-27-24.mov   display_capture werkt
+~/Movies/2026-11-04 15-27-34.mov   screen_capture default -> zwart
+~/Movies/2026-11-04 15-27-46.mov   screen_capture expliciet -> zwart
+~/Movies/2026-11-04 15-28-36.mov   EINDOPSTELLING — goed
+```
+
+Analyse-commando's die als bewijs zijn gebruikt:
+```
+ffprobe -show_entries stream=index,codec_type,codec_name,width,height,sample_rate,channels -of csv=p=0 F.mov
+ffmpeg -ss 2 -i F.mov -frames:v 1 -vf "signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG" -f null -
+ffmpeg -i F.mov -map 0:a:0 -af volumedetect -f null -
+ffmpeg -i F.mov -map 0:a:0 -af "bandpass=f=440:width_type=h:w=30,volumedetect" -f null -
+```
+
+### Vastgestelde werkende opstelling (deze Mac, macOS 27.2, OBS-Rust 1.0.0)
+
+| Rol | Source kind | Instellingen |
+|---|---|---|
+| Beeld | `display_capture` | leeg (pakt de actieve display) |
+| Systeemgeluid (Zoom-deelnemers) | `sck_audio_capture` | `{"type": 0}` = Desktop |
+| Microfoon (Patrick) | `coreaudio_input_capture` (globaal `Mic/Aux`) | `device_id: default` |
+
+Resultaat: één audiospoor, AAC 48 kHz stereo → precies wat Timbre's
+`-vn -ar 16000 -ac 1` verwacht.
+
+### Omgevingsdetail dat de SCK-bug verklaart
+
+De actieve display is **"Apple TV 4K (AirPlay): 1920x1080"** — het scherm wordt
+gedeeld/gemirrord naar een Apple TV. ScreenCaptureKit levert daar zwarte frames;
+het legacy AVFoundation-pad (`display_capture`) werkt wel. Dit is een concrete,
+reproduceerbare upstream-melding (issue A hierboven).
+
+### Audio-apparaten (stand 2026-11-04)
+
+| Apparaat | Rol |
+|---|---|
+| MacBook Pro luidsprekers | default output |
+| MacBook Pro microfoon | default input (en nu vastgepind voor `Mic/Aux`) |
+| **BlackHole 2ch / 16ch** (Existential Audio) | geïnstalleerd, virtueel — wordt door niets gevoed |
+| Microfoon iPhone | Continuity |
+| AirPods | **op moment van testen niet verbonden** |
+
+Belangrijke correctie op de eerste analyse: er *is* wel een loopback
+(BlackHole). "Desktop Audio" (`coreaudio_output_capture`, `device_id: default`)
+bond bij het laden aan **BlackHole 16ch** — en omdat daar niets naartoe speelt,
+was het resultaat stilte. Het is dus geen "geen loopback"-probleem maar een
+verkeerd gebonden default-apparaat. `sck_audio_capture` omzeilt dat volledig.
+
+### AirPods-risico (HFP) en de mic-pin
+
+Zodra AirPods als **default input** staan, pakt `Mic/Aux` met `device_id:
+default` de AirPods-microfoon. Gevolg:
+1. je eigen stem wordt opgenomen met de veel slechtere AirPods-mic;
+2. macOS schakelt de AirPods naar **HFP/handsfree** (lage kwaliteit), en dat
+   verlaagt óók de kwaliteit van de output — dus het systeemgeluid dat we
+   opnemen (de Zoom-deelnemers) wordt dan blikkerig.
+
+Daarom is `Mic/Aux` vastgepind op `BuiltInMicrophoneDevice`:
+```
+Mic/Aux: device_id = BuiltInMicrophoneDevice
+```
+AirPods blijven dan in A2DP (hoge kwaliteit) voor weergave; de MacBook-mic doet
+de stem. Terugzetten naar de AirPods-mic kan met één klik in OBS, of via
+`SetInputSettings` met `device_id: default`.
+
+**Nog te verifiëren:** systeemgeluid opnemen terwijl AirPods daadwerkelijk
+verbonden zijn als output. De SCK-desktopbron zou apparaat-onafhankelijk moeten
+zijn (hij pakt de systeemmix), maar dat is pas bewezen als de AirPods aan staan.
+
+
+### Kanttekeningen bij de huidige profielinstellingen
+
+- `RecFormat2=hybrid_mov`: werkt, maar **mkv** is crash-bestendiger bij lange
+  meetings (OBS kan mp4/mov slecht afsluiten bij een crash).
+- 60 fps voor een Zoom-meeting verdubbelt onnodig de bestandsgrootte; 30 fps is
+  ruim voldoende. (Niet aangepast — jouw keuze.)
+
+
+## 10. Openstaand
+- [x] macOS-permissies verlenen en OBS herstarten — alle vier `granted`.
+- [x] Scène + audio-bronnen instellen; testopname gemaakt (zie §9).
+- [x] Bevestigd: één audiospoor met mic + systeemgeluid (Timbre-klaar).
+- [x] Opnameformaat → **mkv**, fps → **30** (profiel `Naamloos`; OBS herstart,
+      log bevestigt `fps: 30/1`).
+- [x] Timbre-handoff bewezen: het exacte `media-tools`-extractiecommando op de
+      mkv levert 16 kHz mono PCM WAV met de testtoon erin (−22.5 dB @ 440 Hz).
+- [x] Mic/Aux vastgepind op `BuiltInMicrophoneDevice` (AirPods/HFP-risico).
+- [ ] Eerste echte Zoom-opname (met Zoom actief, scherm delen).
+- [ ] Upstream issue A publiceren — **concept klaar** in
+      `docs/obs-rust-issue-a-draft.md`, wacht op expliciet "go".
+
+## 11. Tweede machine: mbp-m5-248 (100.64.0.3, `ssh 248`)
+
+Ook daar staat OBS-Studio-Rust; de opname voor de Zoom-meeting gebeurt daar.
+Uitgangssituatie was **niet** opnameklaar: geen systeemgeluid-bron, mic op
+`default`, `RecTracks=2`, `hybrid_mov`.
+
+Wat is aangepast (via obs-websocket op poort 4455, live, zonder herstart):
+
+| Onderdeel | Voor | Na |
+|---|---|---|
+| Systeemgeluid | ontbrak | `sck_audio_capture` `{"type":0}`, in **alle drie** de scènes |
+| `Desktop Audio` | `coreaudio_output_capture` → BlackHole 16ch, unmuted | **muted** — gemeten: −91 dB (BlackHole wordt niet gevoed) |
+| `Mic/Aux` | `device_id: default` | `BuiltInMicrophoneDevice` |
+| Profiel `Naamloos` | `RecTracks=2`, `hybrid_mov` | `RecTracks=1`, `mkv`, `FPSCommon=30` |
+| Beeld | `display_capture` ("Scherm volledig (legacy)") | ongewijzigd — werkt |
+| Uitvoermap | `~/Projecten/MyAnonMail/video/v6/opname` | **`~/Movies/Zoom`** (beide sleutels: `SimpleOutput.FilePath` én `AdvOut.RecFilePath`) |
+
+Verificatie (opname in de **nieuwe** map, `~/Movies/Zoom/2026-11-04_16-29-04.mkv`, inmiddels verwijderd):
+```
+streams: 0,h264,video,1920,1080,30/1 | 1,aac,audio,48000,2
+audio max -7.4 dB | 440 Hz-band -16.2 dB | video YAVG 104.6
+```
+Eén audiospoor, echt beeld, toon aanwezig → Timbre-klaar. `~/Movies/Zoom` is
+leeg opgeleverd.
+
+**Valkuil bij het pad:** Simple output leest `[SimpleOutput] FilePath`, Advanced
+leest `[AdvOut] RecFilePath`. Alleen `RecFilePath` zetten schrijft netjes weg,
+leest correct terug via `GetProfileParameter` en doet **niets** — opnames
+blijven in de oude map landen, ook na een herstart van OBS. Beide sleutels
+gezet, en pas een testopname bewees dat het pad echt gebruikt werd.
+
+Scènes na de fix: `1 Scherm`, `2 Scherm + camera`, `3 Camera` — alle drie met
+`Systeemgeluid`, zodat wisselen van scène het systeemgeluid niet meer weghaalt.
+
+A/B-meting die de keuze onderbouwt: BlackHole-pad (Desktop Audio) −91 dB versus
+SCK-pad (Systeemgeluid) −22.8 dB bij dezelfde toon. BlackHole 16ch bestaat wel
+maar krijgt niets aangeleverd; de SCK-bron is apparaat-onafhankelijk.
+
+
+

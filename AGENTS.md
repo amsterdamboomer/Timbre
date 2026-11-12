@@ -328,3 +328,24 @@ bijgewerkt (ZCode's taak).**
   `git revert`/`git reset` per stap. Geen externe systemen aangeraakt.
 - App-data verwijderen: `~/Library/Application Support/MyVideo/` weggooien.
 - Sidecar: `sidecar/.venv/` + `~/.cache/myvideo` weggooien.
+
+## 2026-11-12 (sessie 8) — Timbre-blogpost (883) gelijkgetrokken aan /myvideo/ + Telegram-sync 1×
+
+- **Post 883** (`/timbre-ondertitels-waar-je-ziet-wie-praat/`) bijgewerkt op Patrick's verzoek, meer
+  gelijk aan de `/myvideo/`-pagina (872). Patrick's secties/tekst blijven staan — bijgewerkt:
+  1. lead: "almost ready" → "**out of beta and in daily use**";
+  2. CTA-knop "Early access →" (page-stijl) na de lead;
+  3. technische afsluiter: macOS out of beta + daily use, Linux gebouwd + public testing planned;
+  4. **nieuwe sectie "And then: a finished video"** (video-maker + burn-in, woorden van de pagina)
+     vóór "What it brings you";
+  5. status-sectie vervangen door pagina-feitelijk stand: macOS **out of beta**, Linux **public
+     testing planned next**, source→**GitHub** wanneer groen, geen publieke download, contact-formulier;
+  6. alle h2's in de pagina-stijl (inline `color:#fff`+border-bottom), zelfde in post als op de pagina.
+- **Datum op vandaag**: `post_date = 2026-11-12 09:15:00` (+gmt). Live gecheckt: meta toont
+  "12 November, 2026"; nieuwe secties/facts aanwezig. Backup `/root/bfwp-db-pre-timbre-update-20261112.sql`.
+- **Telegram-sync 1× gedraaid** (expliciet verzoek Patrick): dry-run toonde exact 1 item →
+  Timbre-link één keer uit `published.json` gehaald → live-run met
+  `channel_dry_run:false` → **@Brainfusion msg 81** → dry_run **terug op true**, state weer 13 items
+  (timbre opnieuw geregistreerd). Backups: `published.json.bak-presync-20261112`,
+  `site-config.json.bak-pre-sync-20261112` in `~/.cache/telegram-export/`.
+- Herinnering: elke volgende sync gaat pas live na expliciet "go" (regel 4 okt).

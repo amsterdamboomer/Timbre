@@ -1,0 +1,68 @@
+{
+ "brainfusion-myvpn-hero-nl-v1": {
+  "duration": 75.0,
+  "codec": "h264",
+  "resolution": "1920x1080",
+  "fps": "25/1",
+  "pix_fmt": "yuv420p",
+  "audio": "aac/48000/185910",
+  "measured_I": "-14.03",
+  "input_TP": "-0.99",
+  "LRA": "4.20"
+ },
+ "brainfusion-myvpn-hero-en-v1": {
+  "duration": 75.0,
+  "codec": "h264",
+  "resolution": "1920x1080",
+  "fps": "25/1",
+  "pix_fmt": "yuv420p",
+  "audio": "aac/48000/185432",
+  "measured_I": "-14.41",
+  "input_TP": "-0.90",
+  "LRA": "8.00"
+ },
+ "brainfusion-myvpn-teaser-nl-16x9-v1": {
+  "duration": 30.0,
+  "codec": "h264",
+  "resolution": "1920x1080",
+  "fps": "25/1",
+  "pix_fmt": "yuv420p",
+  "audio": "aac/48000/187462",
+  "measured_I": "-14.03",
+  "input_TP": "-0.85",
+  "LRA": "2.90"
+ },
+ "brainfusion-myvpn-teaser-nl-9x16-v1": {
+  "duration": 30.0,
+  "codec": "h264",
+  "resolution": "1080x1920",
+  "fps": "25/1",
+  "pix_fmt": "yuv420p",
+  "audio": "aac/48000/187462",
+  "measured_I": "-14.03",
+  "input_TP": "-0.85",
+  "LRA": "2.90"
+ },
+ "brainfusion-myvpn-teaser-en-16x9-v1": {
+  "duration": 30.0,
+  "codec": "h264",
+  "resolution": "1920x1080",
+  "fps": "25/1",
+  "pix_fmt": "yuv420p",
+  "audio": "aac/48000/179420",
+  "measured_I": "-14.42",
+  "input_TP": "-0.99",
+  "LRA": "10.50"
+ },
+ "brainfusion-myvpn-teaser-en-9x16-v1": {
+  "duration": 30.0,
+  "codec": "h264",
+  "resolution": "1080x1920",
+  "fps": "25/1",
+  "pix_fmt": "yuv420p",
+  "audio": "aac/48000/179420",
+  "measured_I": "-14.42",
+  "input_TP": "-0.99",
+  "LRA": "10.50"
+ }
+}
