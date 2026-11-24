@@ -24,3 +24,9 @@ __pycache__/
 
 # Local session / prompt logs (not repo content)
 sessie/
+
+# video-render data hoort niet in git (git = code, geen data)
+06-renders/
+07-renders/*.mp4
+07-renders-v2/*.mp4
+myanonmail-video/
