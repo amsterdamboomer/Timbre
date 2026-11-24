@@ -30,3 +30,7 @@ sessie/
 07-renders/*.mp4
 07-renders-v2/*.mp4
 myanonmail-video/
+
+# Clip-werkdata (grote mp4's/srt/log/png per clip — git = code, geen data)
+clips/
+.DS_Store
