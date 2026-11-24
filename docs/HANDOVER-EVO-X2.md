@@ -18,7 +18,7 @@ Ubuntu 26.04, kernel 7.0.0-44, GNOME/Wayland met Xwayland)
 |---|---|
 | "Geen cargo/rustc op evo-x2" | ✅ Rustup-toolchain staat (`~/.cargo/bin`: cargo/rustc/clippy/rust-analyzer) |
 | "`cyber-tiel-coder` NIET geïnstalleerd" | ✅ Gepulld + alias: `ollama cp hf.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF:latest cyber-tiel-coder:latest` (zelfde blob `3d3c416bc439`, 23 GB); geverifieerd via de OpenAI-compat-API (40 s cold load) |
-| "GitHub-fetch faalt op evo-x2" | ✅ opgelost 24-11: credential in `~/.git-credentials` (600). Lezen gaat; **push gaf 403** — de fine-grained-token heeft (nog) alleen leesrechten. **Push dus via de Mac (recept §4)**, of hier na het vinkje *Contents: Read and write* op het token |
+| "GitHub-fetch faalt op evo-x2" | ✅ opgelost 24-11: credential in `~/.git-credentials` (600). Lezen gaat; **push gaf 403** — de token heeft op dit moment geen toegang tot de privé-repo (owner `amsterdamboomer` vs token-owner). **Push dus via de Mac (recept §4)** |
 | AppImage kon niet gebouwd worden | ✅ `dist/Timbre-x86_64.AppImage` gebouwd (11 MB, x86_64, **échte Timbre-look**) + smoke-getest op de grafische sessie (wgpu-Vulkan op de Radeon 8060S, RADV/Mesa 26) |
 | — | 🆕 4 klassen Linux-issues gefixt (zie sessienotitie `docs/sessies/2026-11-24.md`): twee clippy-1.99-lints, FFmpeg-9-opties weg (`-filter_complex_script`, `-vsync`), en de `text_edits_write_back`-regressie (bracketed-prefix-huisstijl wordt nu bewaard via `SubtitleDocument.loaded_bracketed`) |
 
@@ -64,24 +64,34 @@ env XDG_RUNTIME_DIR=/run/user/1000 \
 
 ## 4. Openstaande punten
 
-- **Push naar origin — recept (via de Mac)**: evo-x2 is 13 commits vóór
-  `origin/main`. Op de Mac, repo `/Users/patrickbomer/Projecten/MyVideo`
-  (verwacht: `main` daar = `4541e35`, dus fast-forward kan):
+- **Push naar origin — recept (via de Mac)**: evo-x2 is 14 commits vóór
+  `origin/main`, en de lijn is **opgeschoond** (23-11-vondst: commit
+  `d8b8588` had ~2,8 GB aan `06-renders/07-renders*/myanonmail-video`-mp4's
+  in de repo gegooid — GitHub weigert blobs >100 MB; de media is uit de
+  git-historie, blijft in de werkboom en is herstelbaar via de ref
+  `backup-fat-main`). Let op: door de schoonmaak zijn de SHA's van de
+  14-nov-commits veranderd.
 
   ```bash
   cd /Users/patrickbomer/Projecten/MyVideo
-  git status                 # moet clean zijn
+  git fetch origin && git log origin/main --oneline -3   # echte GitHub-stand
+  git status                                             # moet clean zijn
   GIT_SSH_COMMAND='ssh -i ~/.ssh/id_ed25519_ser5' \
       git fetch patrick@100.64.0.6:/home/patrick/MyVideo main
-  git merge --ff-only FETCH_HEAD
+  git reset --hard FETCH_HEAD          # neem de opgeschoonde evo-lijn over
+  MC=$(git commit-tree main^{tree} -p main -p origin/main \
+       -m "merge: evo-x2 sessie 7 (24-11) — tree = evo main; beide historieën behouden")
+  git reset --hard "$MC"
   git push origin main
   ```
 
-  Weigert fast-forward (Mac heeft eigen lokaal commits)? NIET forceren —
-  even terug naar pi op evo-x2 voor merge/rebase. Vangnet zonder SSH:
-  op evo-x2 ligt `~/MyVideo-push-2026-11-24.bundle`; op de Mac:
-  `git fetch ~/Downloads/MyVideo-push-2026-11-24.bundle main:from-evo &&
-  git merge --ff-only from-evo && git push origin main`.
+  De commit-tree-merge adopteert bewust de evo-tree (inhoudelijk de
+  nieuwste code, geen snapshot-binaire) zonder conflicten; beide
+  historieën blijven bereikbaar in de merge-parents. Als GitHub om
+  inloggen vraagt: normale Mac-GitHub-inlog werkt. Vangnet zonder SSH:
+  op evo-x2 ligt de bundle `~/MyVideo-push-2026-11-24.bundle` (68 KB);
+  op de Mac `git fetch ~/Downloads/…bundle main:from-evo`, daarna het
+ zelfde reset/commit-tree/push-recept met `from-evo` als FETCH_HEAD.
 - **Vanaf de Mac hertesten**: dezelfde fixes zijn ffmpeg-8-veilig ontworpen
   (`fps_mode` bestaat sinds 5.1, probe valt terug op de legacy-optie,
   `as_chunks`-lint vermeden) maar zijn nog niet op arm64/ffmpeg-8 gedraaid.
