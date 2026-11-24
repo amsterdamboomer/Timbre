@@ -40,6 +40,13 @@ pub(crate) fn split_speaker(text: &str) -> (Option<String>, String) {
     }
 }
 
+/// True when `text` starts with the bracketed prefix style (`[Name]: …`)
+/// — used to record the loaded file's house prefix style.
+pub(crate) fn is_bracketed_prefix(text: &str) -> bool {
+    let t = text.trim_start();
+    t.starts_with('[') && speaker::split_prefix(t).is_some()
+}
+
 /// Generic document constructor.
 pub(crate) fn new_doc() -> SubtitleDocument {
     SubtitleDocument::new()

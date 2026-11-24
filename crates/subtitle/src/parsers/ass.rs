@@ -2,7 +2,7 @@
 //! [Events] dialogue lines. Style colors feed `ass_style_colors` (FR-3);
 //! the Dialogue `name` field maps directly to a speaker.
 
-use super::{new_doc, normalize, slug};
+use super::{is_bracketed_prefix, new_doc, normalize, slug};
 use crate::model::{Cue, SubtitleDocument};
 use anyhow::Result;
 use std::collections::HashMap;
@@ -187,6 +187,9 @@ fn parse_dialogue_line(
         cue.text = split.rest;
         cue.speaker_id = Some(format!("spk_{}", slug(&split.name)));
         cue.speaker_name = Some(split.name);
+        if is_bracketed_prefix(&body) {
+            doc.loaded_bracketed = Some(true);
+        }
     } else if style_colors.contains_key(&style) {
         cue.speaker_id = Some(format!("spk_{}", slug(&style)));
         cue.speaker_name = Some(style);

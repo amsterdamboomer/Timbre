@@ -77,10 +77,18 @@ pub fn save(
     format: SubtitleFormat,
     prefix_pattern: &str,
 ) -> Result<String> {
+    // A document parsed from a file remembers the house prefix style; the
+    // round-trip (persist_loaded_subtitle, Save as) honours it so a cue
+    // edit does not rewrite the file's own spelling ([Name]: vs Name:).
+    // An explicit non-prefix pattern (no {name}) is never overridden.
+    let pattern = match doc.loaded_bracketed {
+        Some(true) if prefix_pattern.contains("{name}") => "[{name}]: ",
+        _ => prefix_pattern,
+    };
     match format {
-        SubtitleFormat::Srt => serializers::srt::serialize(doc, prefix_pattern),
-        SubtitleFormat::Vtt => serializers::vtt::serialize(doc, prefix_pattern),
-        SubtitleFormat::Ass => serializers::ass::serialize(doc, prefix_pattern, None, false),
+        SubtitleFormat::Srt => serializers::srt::serialize(doc, pattern),
+        SubtitleFormat::Vtt => serializers::vtt::serialize(doc, pattern),
+        SubtitleFormat::Ass => serializers::ass::serialize(doc, pattern, None, false),
     }
 }
 
@@ -123,4 +131,33 @@ pub fn save_to_file(
 /// Render a cue's display text with the configured prefix pattern.
 pub fn render_cue_text(cue: &Cue, pattern: &str) -> String {
     speaker::apply_prefix(pattern, cue.speaker_name.as_deref(), &cue.text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The loaded file's house prefix style survives the round-trip: even
+    /// with the default plain pattern, a saved-back document keeps the
+    /// `[Name]:` spelling it was loaded with.
+    #[test]
+    fn save_back_reapplies_the_loaded_bracket_style() {
+        let raw = "1\n00:00:10,000 --> 00:00:12,000\n[Rob]: homo-automation\n";
+        let doc = parse(SubtitleFormat::Srt, raw).expect("parse");
+        assert_eq!(doc.loaded_bracketed, Some(true));
+        let saved = save(&doc, SubtitleFormat::Srt, "{name}: ").expect("save");
+        assert!(saved.contains("[Rob]: homo-automation"), "got: {saved}");
+    }
+
+    /// A plain-style file is no surprise either: the configured pattern
+    /// (`{name}: `) applies, and round-trips to plain.
+    #[test]
+    fn save_back_keeps_the_plain_style_for_plain_files() {
+        let raw = "1\n00:00:10,000 --> 00:00:12,000\nRob: homo-automation\n";
+        let doc = parse(SubtitleFormat::Srt, raw).expect("parse");
+        assert_eq!(doc.loaded_bracketed, Some(false));
+        let saved = save(&doc, SubtitleFormat::Srt, "{name}: ").expect("save");
+        assert!(saved.contains("Rob: homo-automation"), "got: {saved}");
+        assert!(!saved.contains("[Rob]:"), "got: {saved}");
+    }
 }

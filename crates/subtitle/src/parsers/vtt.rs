@@ -1,6 +1,6 @@
 //! WebVTT parser.
 
-use super::{new_doc, normalize, slug, split_speaker, strip_tags};
+use super::{is_bracketed_prefix, new_doc, normalize, slug, split_speaker, strip_tags};
 use crate::model::{Cue, SubtitleDocument};
 use anyhow::{bail, Result};
 
@@ -30,6 +30,7 @@ pub fn parse_timestamp(s: &str) -> Option<f64> {
 pub fn parse(raw: &str) -> Result<SubtitleDocument> {
     let text = normalize(raw);
     let mut doc = new_doc();
+    let mut bracketed = false;
     for block in text.split("\n\n") {
         let lines: Vec<&str> = block.lines().collect();
         let first = lines.first().copied().unwrap_or_default().trim();
@@ -62,6 +63,9 @@ pub fn parse(raw: &str) -> Result<SubtitleDocument> {
             continue;
         }
         let (speaker_name, text) = split_speaker(&body);
+        if speaker_name.is_some() && is_bracketed_prefix(&body) {
+            bracketed = true;
+        }
         let mut cue = Cue::new(start, end, text);
         if let Some(name) = speaker_name {
             cue.speaker_id = Some(format!("spk_{}", slug(&name)));
@@ -69,6 +73,7 @@ pub fn parse(raw: &str) -> Result<SubtitleDocument> {
         }
         doc.cues.push(cue);
     }
+    doc.loaded_bracketed = Some(bracketed);
     Ok(doc)
 }
 

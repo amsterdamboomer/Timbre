@@ -59,6 +59,12 @@ pub struct SubtitleDocument {
     /// Colors imported from ASS styles (win over the palette).
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub ass_style_colors: std::collections::HashMap<String, [u8; 3]>,
+    /// Whether the file this document was parsed from uses the bracketed
+    /// prefix style (`[Name]: `) — `None` = generated, not loaded. `save`
+    /// honours the loaded house style so a cue edit does not rewrite the
+    /// file's own prefix spelling (`[Name]:` vs `Name:`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loaded_bracketed: Option<bool>,
 }
 
 impl SubtitleDocument {
