@@ -374,9 +374,8 @@ fn build_document(
     num_speakers: Option<u32>,
 ) -> (SubtitleDocument, String) {
     let mut doc = SubtitleDocument::new();
-    let speaker_mode;
 
-    match mode {
+    let speaker_mode = match mode {
         RunMode::Whisperx => {
             for seg in &segments {
                 let mut cue = Cue::new(seg.start, seg.end, seg.text.clone());
@@ -389,12 +388,12 @@ fn build_document(
                 doc.cues.push(cue);
             }
             doc.rebuild_registry_from_cues();
-            speaker_mode = format!(
+            format!(
                 "WhisperX diarization ({})",
                 num_speakers
                     .map(|n| n.to_string())
                     .unwrap_or_else(|| "?".into())
-            );
+            )
         }
         RunMode::AsrOnly => {
             for seg in &segments {
@@ -404,11 +403,9 @@ fn build_document(
             }
             // Gap-heuristic fallback (QDN speakers-vtt.py port, MIGRATION §4).
             assign_speakers_by_gaps(&mut doc, subtitle::diarize_fallback::DEFAULT_GAP_S);
-            speaker_mode =
-                "no diarization model available — speakers estimated from speech gaps (fallback)"
-                    .into();
+            "no diarization model available — speakers estimated from speech gaps (fallback)".into()
         }
-    }
+    };
     (doc, speaker_mode)
 }
 
