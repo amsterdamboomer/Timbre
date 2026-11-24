@@ -43,8 +43,10 @@ fn spawn_video_child(shared: &Shared, at: f64, hw: bool) -> Result<Child> {
         .arg("rgba")
         .arg("-f")
         .arg("rawvideo")
-        .arg("-vsync")
-        .arg("0")
+        // -fps_mode passthrough == the old -vsync 0; -vsync was removed in
+        // FFmpeg 9 (fps_mode exists since 5.1, so older hosts keep working).
+        .arg("-fps_mode")
+        .arg("passthrough")
         .arg("-");
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
