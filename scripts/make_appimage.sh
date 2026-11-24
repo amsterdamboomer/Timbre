@@ -32,13 +32,20 @@ rm -rf "$BUILD"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/512x512/apps" "$APPDIR/usr/share/applications" dist
 cp target/release/myvideo "$APPDIR/usr/bin/timbre"
 
-# Placeholder icon (blue tile with a light frame) — the repo has no icon
-# assets yet; replace usr/share/icons/.../timbre.png with the Timbre
-# mark (branding/mark/timbre-icon.svg) to finish the rebrand.
-ffmpeg -hide_banner -loglevel error -y \
-    -f lavfi -i "color=c=0x1e6bb8:s=512x512:d=1" \
-    -vf "drawbox=x=104:y=176:w=304:h=160:color=white@0.85:t=fill" \
-    -frames:v 1 "$APPDIR/usr/share/icons/hicolor/512x512/apps/timbre.png"
+# Icon: the real Timbre mark (Okabe-Ito speaker bars on the dark tile)
+# rastered from branding/mark/timbre-icon.svg — use the committed 800×800
+# render, fall back to the old placeholder if the asset is missing.
+ICON="$APPDIR/usr/share/icons/hicolor/512x512/apps/timbre.png"
+ICON_SRC="$(pwd)/branding/renders/timbre-icon.svg.png"
+if [ -f "$ICON_SRC" ]; then
+    ffmpeg -hide_banner -loglevel error -y -i "$ICON_SRC" \
+        -vf "scale=512:512:flags=lanczos" -frames:v 1 "$ICON"
+else
+    ffmpeg -hide_banner -loglevel error -y \
+        -f lavfi -i "color=c=0x1e6bb8:s=512x512:d=1" \
+        -vf "drawbox=x=104:y=176:w=304:h=160:color=white@0.85:t=fill" \
+        -frames:v 1 "$ICON"
+fi
 
 cat > "$APPDIR/usr/share/applications/timbre.desktop" << EOF
 [Desktop Entry]
@@ -52,7 +59,6 @@ MimeType=video/mp4;video/quicktime;video/x-matroska;video/webm;video/x-msvideo;a
 Terminal=false
 EOF
 cp "$APPDIR/usr/share/applications/timbre.desktop" "$APPDIR/timbre.desktop"
-cp "$APPDIR/usr/share/icons/hicolor/512x512/apps/timbre.png" "$APPDIR/.DirIcon"
 
 echo "· linuxdeploy…"
 if [ -n "${LINUXDEPLOY:-}" ]; then
