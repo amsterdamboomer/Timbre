@@ -8,6 +8,38 @@ harness/project-documentatie (Nederlands).
 
 ## Laatste sessie
 
+**2026-11-24 (sessie 8, Mac) — push-recept uitgevoerd: evo-lijn op GitHub; Mac-hertest groen; release-asset live; ZCode-media-commit opgeruimd.**
+
+Sessielog:
+`~/.pi/agent/logs/MyVideo/2026-11-24-mac-push-recept-afgerond.md`.
+Kort:
+
+- **Push afgerond (na het §4-recept van de handover)**: bundel van evo-x2
+  gefetcht, reset naar `60251ae`, merge-commit **`62b95c0`** (tree =
+  evo-main, beide historieën behouden) → fast-forward push
+  `93f4be4..62b95c0` → `origin/main`. Timbre-game/
+  clip-bot/docs zat al in die tree. max blob 663 KB, pack 0,6 MB.
+- **Mac-hertest openstaand punt afgerond: 102 tests groen op
+  arm64/ffmpeg-8.1.2** (incl. realtime render/burn-tests die
+  de `-filter_complex_script`-probe raken), clippy `-D warnings` schoon
+  (rustc 1.97.1). Fixes bewezen op beide platformen.
+- **Release v0.1.0-linux-x86_64 live**
+  (https://github.com/amsterdamboomer/MyVideo/releases/tag/
+  v0.1.0-linux-x86_64, asset `Timbre-x86_64.AppImage`, 11,1 MB, rsync
+  van evo-x2; gh-account amsterdamboomer heeft repo-scope).
+- **ZCode-incident**: parallelle zcode-cli-sessie committe direct ná de
+  push `f0db09c` ("Klaar — push is binnen.") met **32 bestanden / 3,4 GB
+  clips-media** (1,65 GB blob) — local-only, GitHub zou weigeren.
+  Patrick's beslissing: opgeruimd door pi (`git reset --hard 62b95c0` +
+  `.gitignore` += `clips/`/`.DS_Store` → commit/push `a2b8937`). Afspraak
+  "alleen ZCode commit/pusht" is dus in de praktijk een dubbel-
+  agent-risico geworden.
+- **Open**: Debian/Arch-verify AppImage; landing `/myvideo/` mag nu naar
+  de Linux-release verwijzen (wacht op Patrick); evo-token mag vervallen
+  (niets aan gedaan); `backup-fat-main` alleen op evo-x2.
+
+### Sessie 7 (eerder, evo-x2)
+
 **2026-11-24 (sessie 7, evo-x2) — Timbre Linux-versie gebouwd + smoke-getest; FFmpeg-9-/clippy-fixes; échte icoon in de AppImage.**
 
 Volledige notitie: `docs/sessies/2026-11-24.md`; pick-up:
