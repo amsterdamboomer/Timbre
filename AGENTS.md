@@ -34,9 +34,14 @@ Kort:
   `.gitignore` += `clips/`/`.DS_Store` → commit/push `a2b8937`). Afspraak
   "alleen ZCode commit/pusht" is dus in de praktijk een dubbel-
   agent-risico geworden.
-- **Open**: Debian/Arch-verify AppImage; landing `/myvideo/` mag nu naar
-  de Linux-release verwijzen (wacht op Patrick); evo-token mag vervallen
+- **Open**: Debian/Arch-verify AppImage; evo-token mag vervallen
   (niets aan gedaan); `backup-fat-main` alleen op evo-x2.
+- **Landing bijgewerkt (23:59)**: pagina 872 `/myvideo/` + blogpost 883
+  staan nu op **"public Linux testing has started — first Linux
+  release build (AppImage, x86_64) ready for testers / verified on
+  Ubuntu 26.04"** (i.p.v. "planned next"); geen publieke download-link
+  (privé-repo), early access via `/contact/?dienst=MyVideo`. Backups:
+  `/root/bfwp-db-pre-linux-testing-{872,883}-20261124.sql` op pbfs2.
 
 ### Sessie 7 (eerder, evo-x2)
 
