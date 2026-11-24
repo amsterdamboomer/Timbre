@@ -1,17 +1,18 @@
 # STATUS — MyVideo
 
-**Stand**: 2026-10-26 (sessie 4) — Fase A (Linux-port + installatiepackages)
-en Fase B (video-maker: audio + afbeelding + ondertiteling → mp4) afgerond.
-87 tests groen, clippy schoon, release + unsigned .app + DMG bouwen.
-Linux-verify (Ubuntu/Debian/Arch) wacht op een echte run op Patrick's
-Linux-machine via `scripts/make_appimage.sh`.
+**Stand**: 2026-11-24 (sessie 7, evo-x2) — Linux-versie écht gebouwd en
+smoke-getest: `dist/Timbre-x86_64.AppImage` op Ubuntu 26.04 (GNOME/Wayland
+erken Radeon 8060S, wgpu-Vulkan), 102 tests groen, clippy `-D warnings`
+schoon. FFmpeg-9-compatibiliteitsfixes in de decoder/burn/render-paden (mac
+(ffmpeg 8) draait door met dezelfde code). Debian/Arch-verify en de visuele
+acceptatie video-maker door Patrick zijn nog open.
 
 ## Live-staat
 
 | Onderdeel | Status |
 |---|---|
-| `cargo build --release` | ✅ (arm64; Silicon-only besluit vastgelegd) |
-| `cargo test --workspace` | ✅ 87 tests (incl. E2E-render + cancel-path) |
+| `cargo build --release` | ✅ (arm64 macOS + x86_64 Linux, zelfde code) |
+| `cargo test --workspace` | ✅ 102 tests (incl. E2E-render + cancel-path; was 87 in sessie 4) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | ✅ schoon |
 | App-launch | ✅ draait, logt naar platform-datadir (macOS: `~/Library/Application Support/MyVideo/logs/`, Linux: `~/.local/share/MyVideo/logs/`) |
 | Echte ASR-run + diarization | ✅ sessie 3: large-v3, 5 echte sprekers |
@@ -20,7 +21,7 @@ Linux-machine via `scripts/make_appimage.sh`.
 | **Linux-port (fase A)** | ✅ code-side gereed: hwaccel per-OS, OS-hints bij ontbrekende ffmpeg, XDG-logpad in fouttekst, cross-platform setup.sh; X11+Wayland al gelinkt door eframe |
 | **Sidecar instelbaar (fase A)** | ✅ Settings → Sidecar folder; worker herstart direct; `workspace_root()` eert de override (getest) |
 | **macOS-packages (fase A)** | ✅ `dist/MyVideo.app` + `dist/MyVideo-0.1.0-arm64.dmg` (unsigned) |
-| **Linux-packages (fase A)** | ✅ `scripts/make_appimage.sh` (draait op de Linux-machine); verify op Ubuntu/Debian/Arch open |
+| **Linux-packages (fase A)** | ✅ `dist/Timbre-x86_64.AppImage` gebouwd + gestart op evo-x2 (Ubuntu 26.04) met het échte Timbre-icoon; Debian/Arch-verify open |
 | **Video-maker (fase B)** | ✅ 🎬 Video…-dialoog: audio + afbeelding + cues → mp4; backing-stijlen plate/banner/none; 720p/1080p; fit cover/contain; trim; progress + cancel |
 | **Tekst-rasterizer (fase B)** | ✅ `media-tools::textstrip` (ab_glyph + png): cues → transparante PNG-strookjes; E2E bewezen tegen de kale brew-ffmpeg 8 (géén libass/drawtext nodig) |
 | Fixture | ✅ `fixtures/fixture.mp4` + `fixture.srt` (tests skippen netjes zonder) |
@@ -52,8 +53,9 @@ Linux-machine via `scripts/make_appimage.sh`.
 ## Open punten
 
 Zie AGENTS.md "Open punten" (3: Mimosa-heraudit; 4: Silicon-only vastgelegd;
-nieuw: Linux-verify op echte machine — AppImage bouwen + smoke; visuele
-acceptatie video-maker door Patrick).
+nieuw: Debian/Arch-verify AppImage; visuele acceptatie video-maker door
+Patrick; push 6+ commits naar `origin/main` vanaf de Mac — evo-x2 heeft
+genen GitHub-credential).
 
 ## Rollback
 

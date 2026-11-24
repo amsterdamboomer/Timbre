@@ -8,6 +8,28 @@ harness/project-documentatie (Nederlands).
 
 ## Laatste sessie
 
+**2026-11-24 (sessie 7, evo-x2) — Timbre Linux-versie gebouwd + smoke-getest; FFmpeg-9-/clippy-fixes; échte icoon in de AppImage.**
+
+Volledige notitie: `docs/sessies/2026-11-24.md`; pick-up:
+`docs/HANDOVER-EVO-X2.md` (v2). Kort:
+
+- **Doel Patrick**: de repo alhier (rsync-kopie 22-11) de Mac-only-status
+  uitdrukken: tooling aanvullen, **AppImage bouwen** en de handover vandaag.
+- **LLM**: `cyber-tiel-coder` gecp't naar de korte tag + in
+  `~/.pi/agent/models.json` geregistreerd; geverifieerd via de OpenAI-API.
+- **Codefixes** (102 tests groen, clippy `-D warnings` schoon op Linux):
+  clippy-1.99-lints (waveform chunks, gen.rs late init), **FFmpeg 9** dropde
+  `-filter_complex_script` (→ runtime-probe `filter_complex_script_option()`,
+  valt op de Mac terug op legacy) en `-vsync` (→ `-fps_mode passthrough`),
+  en de `text_edits_write_back`-regressie: geladen `[Name]:`-huisstijl
+  overleeft nu cue-edits (`SubtitleDocument.loaded_bracketed` + 2 tests).
+- **AppImage**: `dist/Timbre-x86_64.AppImage` (11 MB) met het **échte
+  Timbre-icoon** (`branding/renders/timbre-icon.svg.png`, zelfde look als de
+  brainfusion-pagina); smoke-test gestart op de grafische sessie, wgpu-Vulkan
+  op de Radeon 8060S, netjes gestopt.
+- **Open**: push (Mac), Mac-hertest van de fixes, Debian/Arch-verify,
+  untracked-pakket (`timbre-game/`, `clip-bot/…`) nog zonder akkoord.
+
 **2026-10-26 (sessie 5) — merknaam Timbre + logo (etcho-stijl); Patrick koos Timbre, herlaben uitgevoerd.**
 
 - Opgave: MyVideo = intern projectnaam; Patrick wilde een **publieke merknaam
