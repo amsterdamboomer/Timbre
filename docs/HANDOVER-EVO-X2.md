@@ -18,7 +18,7 @@ Ubuntu 26.04, kernel 7.0.0-44, GNOME/Wayland met Xwayland)
 |---|---|
 | "Geen cargo/rustc op evo-x2" | ✅ Rustup-toolchain staat (`~/.cargo/bin`: cargo/rustc/clippy/rust-analyzer) |
 | "`cyber-tiel-coder` NIET geïnstalleerd" | ✅ Gepulld + alias: `ollama cp hf.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF:latest cyber-tiel-coder:latest` (zelfde blob `3d3c416bc439`, 23 GB); geverifieerd via de OpenAI-compat-API (40 s cold load) |
-| "GitHub-fetch faalt op evo-x2" | ✅ onveranderd — geen credential; **pushen moet vanaf de Mac** |
+| "GitHub-fetch faalt op evo-x2" | ✅ opgelost 24-11: credential in `~/.git-credentials` (600). Lezen gaat; **push gaf 403** — de fine-grained-token heeft (nog) alleen leesrechten. **Push dus via de Mac (recept §4)**, of hier na het vinkje *Contents: Read and write* op het token |
 | AppImage kon niet gebouwd worden | ✅ `dist/Timbre-x86_64.AppImage` gebouwd (11 MB, x86_64, **échte Timbre-look**) + smoke-getest op de grafische sessie (wgpu-Vulkan op de Radeon 8060S, RADV/Mesa 26) |
 | — | 🆕 4 klassen Linux-issues gefixt (zie sessienotitie `docs/sessies/2026-11-24.md`): twee clippy-1.99-lints, FFmpeg-9-opties weg (`-filter_complex_script`, `-vsync`), en de `text_edits_write_back`-regressie (bracketed-prefix-huisstijl wordt nu bewaard via `SubtitleDocument.loaded_bracketed`) |
 
@@ -64,8 +64,24 @@ env XDG_RUNTIME_DIR=/run/user/1000 \
 
 ## 4. Openstaande punten
 
-- **Push naar origin vanaf de Mac** (of GitHub-credential/token op evo-x2
-  instellen): de fix-commits van 24-11 + handover/sessiedocumenten.
+- **Push naar origin — recept (via de Mac)**: evo-x2 is 13 commits vóór
+  `origin/main`. Op de Mac, repo `/Users/patrickbomer/Projecten/MyVideo`
+  (verwacht: `main` daar = `4541e35`, dus fast-forward kan):
+
+  ```bash
+  cd /Users/patrickbomer/Projecten/MyVideo
+  git status                 # moet clean zijn
+  GIT_SSH_COMMAND='ssh -i ~/.ssh/id_ed25519_ser5' \
+      git fetch patrick@100.64.0.6:/home/patrick/MyVideo main
+  git merge --ff-only FETCH_HEAD
+  git push origin main
+  ```
+
+  Weigert fast-forward (Mac heeft eigen lokaal commits)? NIET forceren —
+  even terug naar pi op evo-x2 voor merge/rebase. Vangnet zonder SSH:
+  op evo-x2 ligt `~/MyVideo-push-2026-11-24.bundle`; op de Mac:
+  `git fetch ~/Downloads/MyVideo-push-2026-11-24.bundle main:from-evo &&
+  git merge --ff-only from-evo && git push origin main`.
 - **Vanaf de Mac hertesten**: dezelfde fixes zijn ffmpeg-8-veilig ontworpen
   (`fps_mode` bestaat sinds 5.1, probe valt terug op de legacy-optie,
   `as_chunks`-lint vermeden) maar zijn nog niet op arm64/ffmpeg-8 gedraaid.
