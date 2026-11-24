@@ -14,8 +14,8 @@ pub mod render;
 pub mod textstrip;
 
 pub use locate::{
-    augmented_path, ffmpeg, ffprobe, require_ffmpeg, require_ffprobe, set_ffmpeg, set_ffprobe,
-    which, LocateError,
+    augmented_path, ffmpeg, ffprobe, filter_complex_script_option, require_ffmpeg, require_ffprobe,
+    set_ffmpeg, set_ffprobe, which, LocateError,
 };
 pub use probe::{MediaInfo, StreamInfo};
 
@@ -126,10 +126,9 @@ pub fn waveform_peaks(input: &Path, buckets: usize) -> Result<Vec<f32>> {
     if !out.status.success() {
         anyhow::bail!("waveform extraction failed for {}", input.display());
     }
-    let samples: Vec<i16> = out
-        .stdout
-        .chunks_exact(2)
-        .map(|c| i16::from_le_bytes([c[0], c[1]]))
+    let bytes = out.stdout;
+    let samples: Vec<i16> = (0..bytes.len() / 2)
+        .map(|i| i16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]]))
         .collect();
     if samples.is_empty() {
         return Ok(vec![0.0; buckets]);
