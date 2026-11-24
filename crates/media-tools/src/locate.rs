@@ -128,6 +128,43 @@ pub fn set_ffprobe(path: PathBuf) {
     *FFPROBE.lock().expect("ffprobe lock") = Some(path);
 }
 
+/// FFmpeg 9 removed `-filter_complex_script` — in favour of the generic
+/// read-value-from-file argument `-/filter_complex <file>`, which exists
+/// since FFmpeg 7 — while FFmpeg 8 builds accept only the legacy flag.
+/// Probe the host binary once per process and return the option spelling
+/// it understands, so burn/render work on every supported host.
+pub fn filter_complex_script_option() -> &'static str {
+    use std::sync::OnceLock;
+    static OPT: OnceLock<&'static str> = OnceLock::new();
+    OPT.get_or_init(|| {
+        // Tiny lavfi render that only parses the option — no real job.
+        let legacy_ok = Command::new("ffmpeg")
+            .env("PATH", augmented_path())
+            .arg("-hide_banner")
+            .arg("-loglevel")
+            .arg("error")
+            .arg("-filter_complex_script")
+            .arg("/dev/null")
+            .arg("-f")
+            .arg("lavfi")
+            .arg("-i")
+            .arg("color=c=black:s=32x32:d=0.02")
+            .arg("-f")
+            .arg("null")
+            .arg("-")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if legacy_ok {
+            "-filter_complex_script"
+        } else {
+            "-/filter_complex"
+        }
+    })
+}
+
 /// True when this ffmpeg build can render the `ass` filter (libass).
 /// Homebrew's plain ffmpeg 8.x ships WITHOUT libass; the `ffmpeg-full`
 /// keg, Debian/Ubuntu's and Arch's builds all have it.

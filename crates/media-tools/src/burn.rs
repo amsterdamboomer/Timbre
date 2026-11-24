@@ -96,7 +96,7 @@ fn ass_program(spec: &BurnSpec) -> Option<PathBuf> {
 }
 
 /// The filter_complex script for a single-pass strip spec — written to a
-/// file (passed via `-filter_complex_script`). Cue strips enter as
+/// file (passed via the option from [`crate::locate::filter_complex_script_option`]). Cue strips enter as
 /// regular `-i` inputs, so the graph itself contains no paths at all.
 pub fn filter_script(spec: &BurnSpec) -> String {
     let (w, h) = (spec.width, spec.height);
@@ -144,7 +144,7 @@ pub fn args(spec: &BurnSpec, filter_file: &Path) -> Vec<String> {
         a.push("-i".into());
         a.push(cue.png.display().to_string());
     }
-    a.push("-filter_complex_script".into());
+    a.push(crate::locate::filter_complex_script_option().into());
     a.push(filter_file.display().to_string());
     a.push("-map".into());
     a.push("[v]".into());
@@ -361,7 +361,7 @@ fn burn_with_strips(
         for cue in chunk {
             cmd.arg("-i").arg(&cue.png);
         }
-        cmd.arg("-filter_complex_script")
+        cmd.arg(crate::locate::filter_complex_script_option())
             .arg(&filter_file)
             .args(["-map", "[v]", "-map", "0:a?"])
             .args([
@@ -454,7 +454,7 @@ fn strip_command(
     for cue in &spec.cues {
         cmd.arg("-i").arg(&cue.png);
     }
-    cmd.arg("-filter_complex_script")
+    cmd.arg(crate::locate::filter_complex_script_option())
         .arg(filter_file)
         .args(["-map", "[v]", "-map", "0:a?"])
         .args([
@@ -612,7 +612,9 @@ mod tests {
         let a = args(&s, Path::new("/tmp/f.txt"));
         assert_eq!(a.first().map(String::as_str), Some("-hide_banner"));
         assert!(a.windows(2).any(|w| w == ["-i", "/tmp/in.mp4"]));
-        assert!(a.contains(&"-filter_complex_script".to_string()));
+        let script_opt = crate::locate::filter_complex_script_option();
+        assert!(a.contains(&script_opt.to_string()));
+        assert!(a.windows(2).any(|w| w == [script_opt, "/tmp/f.txt"]));
         assert!(a.contains(&"libx264".to_string()));
         // Audio is stream-copied and optional (video-only sources survive).
         assert!(a.windows(2).any(|w| w == ["-map", "0:a?"]));
