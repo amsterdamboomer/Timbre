@@ -13,6 +13,10 @@ Reads JSON lines on stdin, writes JSON lines on stdout. Degradation ladder
 3. ``error``     — even ASR failed (missing venv/deps); the app shows a
                    readable message and keeps playback working.
 
+Every job's segments pass a hallucination filter (decode knobs + per-segment
+classification + isolated repair + echo-duplicate collapse — see
+``hallucination_filter.py``; actions are logged to stderr as ``[filter] …``).
+
 Offline-first: the only network traffic is model downloads on first use,
 always user-initiated from the app.
 """
@@ -20,9 +24,13 @@ always user-initiated from the app.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import traceback
+
+# Filter module lives next to this script (script dir is sys.path[0]).
+import hallucination_filter as hf
 
 PROTOCOL_VERSION = 1
 
@@ -103,6 +111,144 @@ def _patch_torch_for_pyannote() -> None:
     torch.serialization.add_safe_globals([TorchVersion, Specifications, Problem, Resolution])
 
 
+# --- hallucination filter (see hallucination_filter.py) -----------------
+
+# Decode knobs: the Dialogue 2.0 hallucination (repetition loop + multilingual
+# garble) happened with faster-whisper's defaults, whose
+# ``condition_on_previous_text=True`` lets one bad segment poison the next.
+# Values mirror the library defaults except the conditioning, so the intent is
+# explicit and stable across faster-whisper upgrades.
+ASR_DECODE_OPTS = {
+    "condition_on_previous_text": False,
+    "temperature": (0.0, 0.2, 0.4, 0.6, 0.8, 1.0),
+    "no_speech_threshold": 0.6,
+    "log_prob_threshold": -1.0,
+    "compression_ratio_threshold": 2.4,
+}
+
+# Repair passes per job (a very noisy file must not turn into an endless
+# re-decode loop); afterwards suspects are dropped/kept without repair.
+MAX_REPAIRS = 64
+
+
+def _seg_meta(seg) -> dict:
+    """Collect the ASR metadata the filter needs from a faster-whisper
+    Segment (start/end/text plus the quality signals)."""
+    return {
+        "start": float(seg.start),
+        "end": float(seg.end),
+        "text": seg.text,
+        "avg_logprob": seg.avg_logprob,
+        "no_speech_prob": seg.no_speech_prob,
+        "compression_ratio": seg.compression_ratio,
+        "temperature": seg.temperature,
+    }
+
+
+def _confidence_of(meta: dict) -> float | None:
+    """exp(avg_logprob) clamped to 0–1 (protocol: optional confidence)."""
+    lp = meta.get("avg_logprob")
+    if lp is None:
+        return None
+    return round(max(0.0, min(1.0, math.exp(lp))), 2)
+
+
+def _confidence_list(asr_segs: list[dict]) -> list[tuple[float, float, float | None]]:
+    return [(float(s["start"]), float(s["end"]),
+             s.get("confidence_override") or _confidence_of(s))
+            for s in asr_segs]
+
+
+def _nearest_confidence(conf_list, start: float) -> float | None:
+    """Confidence of the ASR-time segment nearest to ``start`` (alignment
+    shifts timings slightly, so match within 0.75 s)."""
+    best = min(conf_list, key=lambda c: abs(c[0] - start), default=None)
+    if best and abs(best[0] - start) <= 0.75:
+        return best[2]
+    return None
+
+
+def _repair_segment(model, audio_data, seg: dict, language) -> list[dict] | None:
+    """Re-decode one suspect window in isolation (fresh context, temp 0.2).
+
+    Returns clean replacement segments, or None when the retry itself is
+    flagged (then the caller drops the segment or keeps the original).
+    """
+    pad = 0.25
+    a = max(0.0, float(seg["start"]) - pad)
+    b = float(seg["end"]) + pad
+    chunk = audio_data[int(a * 16000):int(b * 16000)]
+    if len(chunk) < 16000 * 0.3:
+        return None
+    try:
+        seg_iter, _info = model.transcribe(
+            chunk, language=language or None,
+            temperature=0.2, condition_on_previous_text=False,
+            vad_filter=False, beam_size=5)
+        parts = []
+        for s in seg_iter:
+            text = s.text.strip()
+            if not text:
+                continue
+            if hf.classify(text, s.avg_logprob, s.no_speech_prob,
+                           s.compression_ratio, s.temperature, True):
+                return None
+            parts.append({"start": a + float(s.start), "end": a + float(s.end),
+                          "text": text, "avg_logprob": s.avg_logprob,
+                          "no_speech_prob": s.no_speech_prob,
+                          "compression_ratio": s.compression_ratio,
+                          "temperature": s.temperature})
+        return parts or None
+    except Exception:
+        traceback.print_exc(file=sys.stderr)
+        return None
+
+
+def _apply_hallucination_filter(model, segments: list[dict], audio_data,
+                                language, job_id: str) -> tuple[list[dict], dict]:
+    """Classify → repair → drop/keep every ASR segment.
+
+    Suspects get one isolated re-decode; a clean retry replaces them, other
+    verdicts are dropped, foreign-script is kept with low confidence (it may
+    be legitimate foreign speech). Every action is logged to stderr — the
+    caller's log captures it as an audit trail.
+    """
+    latin = (language is None) or (language in hf.LATIN_LANGS)
+    kept: list[dict] = []
+    suspects = repaired = dropped = 0
+    repairs_left = MAX_REPAIRS
+    for seg in segments:
+        reason = hf.classify(seg.get("text"), seg.get("avg_logprob"),
+                             seg.get("no_speech_prob"),
+                             seg.get("compression_ratio"),
+                             seg.get("temperature"), latin)
+        if not reason:
+            kept.append(seg)
+            continue
+        suspects += 1
+        span = f"{seg['start']:.1f}s-{seg['end']:.1f}s"
+        if repairs_left > 0:
+            repairs_left -= 1
+            retry = _repair_segment(model, audio_data, seg, language)
+        else:
+            retry = None
+        if retry:
+            kept.extend(retry)
+            repaired += 1
+            print(f"[filter] {span} {reason} -> hersteld "
+                  f"({len(retry)} segmenten)", file=sys.stderr)
+        elif reason == hf.FOREIGN_SCRIPT:
+            seg["confidence_override"] = 0.3
+            kept.append(seg)
+            print(f"[filter] {span} {reason} -> herstel mislukt, "
+                  "behouden met lage confidence", file=sys.stderr)
+        else:
+            dropped += 1
+            print(f"[filter] {span} {reason} -> verwijderd "
+                  f"({(seg.get('text') or '')[:60]!r})", file=sys.stderr)
+    return kept, {"suspects": suspects, "repaired": repaired, "dropped": dropped}
+
+
 def run_whisperx(job: dict) -> None:
     """Full pipeline: ASR → align → diarize → merged speaker segments.
 
@@ -126,31 +272,94 @@ def run_whisperx(job: dict) -> None:
     language = opts.get("language") or None
     audio_data = whisperx.load_audio(audio)
     progress(job_id, "asr", 15, "transcribing")
-    segments_iter, info = model.transcribe(
-        audio_data, language=language, vad_filter=True)
-    duration = max(info.duration or 0.0, 0.001)
-    last_pct = 15
+    chunk_sec = float(opts.get("chunk_minutes") or 0) * 60
     segments = []
-    for s in segments_iter:
-        segments.append({"start": s.start, "end": s.end, "text": s.text})
-        # ASR spans 15→50 % (align continues at 55): report real progress
-        # so the app's bar moves during the longest stage.
-        pct = int(15 + 35 * min(s.end / duration, 1.0))
-        if pct > last_pct:
-            progress(job_id, "asr", pct, "transcribing")
-            last_pct = pct
-        if cancelled(job_id):
-            fail(job_id, "cancelled")
-            return
-    detected = info.language
+    if chunk_sec > 0:
+        # Bloksgewijze transcribe met per blok de initial_prompt (prompt-effect
+        # vervaagt op lange files). Grenzen liggen op natuurlijke stiltes
+        # (silero-VAD) zodat geen zinsnede over een blokgrens gehakt wordt;
+        # alleen als er binnen ±90 s geen stilte ≥ 1 s is, valt de grens terug
+        # op het vaste raster.
+        from faster_whisper.vad import get_speech_timestamps, VadOptions
+        total = len(audio_data) / 16000.0
+        speech = get_speech_timestamps(audio_data, VadOptions(min_silence_duration_ms=700))
+        gaps = [((speech[i][ "end"]) / 16000.0, (speech[i + 1]["start"]) / 16000.0)
+                for i in range(len(speech) - 1)
+                if (speech[i + 1]["start"] - speech[i]["end"]) / 16000.0 >= 1.0]
+        def _snap(x):
+            # kies de stilte-gatgrens (eind van het gat) die er het dichtst bij ligt
+            cands = [g for g in gaps if min(abs(g[0] - x), abs(g[1] - x)) <= 90.0]
+            if not cands:
+                return None
+            return min(cands, key=lambda g: min(abs(g[0] - x), abs(g[1] - x)))[0]
+        bounds = []
+        x = 0.0
+        while x < total - chunk_sec:
+            nxt = x + chunk_sec
+            snapped = _snap(nxt) if nxt < total - 0.5 else None
+            nxt = snapped if snapped and snapped > x + 30.0 else nxt
+            bounds.append((x, nxt))
+            x = nxt
+        bounds.append((x, None))
+        last_pct, detected = 15, (language or None)
+        for n, (a0, a1) in enumerate(bounds, 1):
+            chunk = audio_data[int(a0 * 16000):int((a1 if a1 is not None else total) * 16000)]
+            seg_iter, cinfo = model.transcribe(
+                chunk, language=language, vad_filter=True,
+                initial_prompt=opts.get("initial_prompt") or None,
+                **ASR_DECODE_OPTS)
+            detected = cinfo.language or detected
+            for s in seg_iter:
+                gs, ge = a0 + s.start, a0 + s.end
+                if ge - gs < 0.04:  # micro-cue op een blokgrens → weg (opschonen vangt de rest)
+                    continue
+                segments.append({**_seg_meta(s), "start": gs, "end": ge})
+                pct = int(15 + 35 * min(gs / total, 1.0))
+                if pct > last_pct:
+                    progress(job_id, "asr", pct, f"transcribing (blok {n}/{len(bounds)})")
+                    last_pct = pct
+            if cancelled(job_id):
+                fail(job_id, "cancelled")
+                return
+            progress(job_id, "asr", int(15 + 35 * min((a1 if a1 is not None else total) / total, 1.0)), f"transcribing (blok {n}/{len(bounds)} klaar)")
+        segments.sort(key=lambda x: x["start"])
+        duration = total
+    else:
+        segments_iter, info = model.transcribe(
+            audio_data, language=language, vad_filter=True,
+            initial_prompt=opts.get("initial_prompt") or None,
+            **ASR_DECODE_OPTS)
+        duration = max(info.duration or 0.0, 0.001)
+        last_pct = 15
+        for s in segments_iter:
+            segments.append(_seg_meta(s))
+            # ASR spans 15→50 % (align continues at 55): report real progress
+            # so the app's bar moves during the longest stage.
+            pct = int(15 + 35 * min(s.end / duration, 1.0))
+            if pct > last_pct:
+                progress(job_id, "asr", pct, "transcribing")
+                last_pct = pct
+            if cancelled(job_id):
+                fail(job_id, "cancelled")
+                return
+        detected = info.language
+    segments, fstats = _apply_hallucination_filter(
+        model, segments, audio_data, detected, job_id)
+    progress(job_id, "asr", 52,
+             f"hallucination filter: {fstats['suspects']} suspects, "
+             f"{fstats['repaired']} repaired, {fstats['dropped']} dropped")
+    asr_segs = segments  # metadata retained for confidence attachment
     result = {"segments": segments, "language": detected}
 
     try:
         progress(job_id, "align", 55, "aligning word timestamps")
         align_model, meta = whisperx.load_align_model(detected or "en", device)
-        result = whisperx.align(result["segments"], align_model, meta,
-                                audio_data, device,
-                                return_char_alignments=False)
+        # Align copies of the ASR segments (align only needs start/end/text).
+        result = whisperx.align(
+            [{"start": s["start"], "end": s["end"], "text": s["text"]}
+             for s in result["segments"]],
+            align_model, meta, audio_data, device,
+            return_char_alignments=False)
         segments = result["segments"]
     except Exception as e:  # alignment is an enhancement — degrade cleanly
         traceback.print_exc(file=sys.stderr)
@@ -192,6 +401,7 @@ def run_whisperx(job: dict) -> None:
                          f"diarization unavailable ({e.__class__.__name__}) — "
                          "ASR-only result; the app will apply its fallback")
 
+    conf_list = _confidence_list(asr_segs)
     out = []
     for seg in segments:
         text = (seg.get("text") or "").strip()
@@ -202,11 +412,17 @@ def run_whisperx(job: dict) -> None:
             "end": float(seg["end"]),
             "text": text,
             "speaker": seg.get("speaker"),
+            "confidence": seg.get("confidence_override")
+                          or _nearest_confidence(conf_list, float(seg["start"])),
         })
         if cancelled(job_id):
             fail(job_id, "cancelled")
             return
 
+    out.sort(key=lambda s: (s["start"], s["end"]))
+    out, n_collapsed = hf.collapse_duplicates(out)
+    if n_collapsed:
+        print(f"[filter] {n_collapsed} echo-duplicaten samengevoegd", file=sys.stderr)
     send({"type": "segments", "id": job_id, "segments": out})
     mode = "whisperx" if any(s["speaker"] for s in out) else "asr_only"
     send({"type": "done", "id": job_id, "mode": mode,
@@ -216,6 +432,7 @@ def run_whisperx(job: dict) -> None:
 def run_asr_only(job: dict) -> None:
     """faster-whisper without diarization (mode=asr_only)."""
     from faster_whisper import WhisperModel
+    from faster_whisper.audio import decode_audio
 
     job_id = job["id"]
     audio = job["audio_path"]
@@ -227,24 +444,42 @@ def run_asr_only(job: dict) -> None:
     # Default HF cache (~/.cache/huggingface) — it is also where whisper
     # models from other tools already live on this machine.
     model = WhisperModel(model_name, device=device, compute_type=compute)
+    audio_data = decode_audio(audio, sampling_rate=16000)
     segments_iter, info = model.transcribe(
         audio,
         language=job.get("language") or None,
         vad_filter=True,  # QDN convention: VAD-first (MIGRATION §3)
+        **ASR_DECODE_OPTS,
     )
     duration = max(info.duration or 0.0, 0.001)
 
-    out = []
+    collected = []
     for seg in segments_iter:
-        text = seg.text.strip()
-        if text:
-            out.append({"start": float(seg.start), "end": float(seg.end),
-                        "text": text, "speaker": None})
+        collected.append(_seg_meta(seg))
         pct = int(10 + 80 * min(seg.end / duration, 1.0))
         progress(job_id, "asr", pct, "transcribing")
         if cancelled(job_id):
             fail(job_id, "cancelled")
             return
+
+    kept, fstats = _apply_hallucination_filter(
+        model, collected, audio_data, info.language, job_id)
+    progress(job_id, "merge", 95,
+             f"hallucination filter: {fstats['suspects']} suspects, "
+             f"{fstats['repaired']} repaired, {fstats['dropped']} dropped")
+
+    out = []
+    for seg in kept:
+        text = (seg.get("text") or "").strip()
+        if text:
+            out.append({"start": float(seg["start"]), "end": float(seg["end"]),
+                        "text": text, "speaker": None,
+                        "confidence": seg.get("confidence_override")
+                                      or _confidence_of(seg)})
+    out.sort(key=lambda s: (s["start"], s["end"]))
+    out, n_collapsed = hf.collapse_duplicates(out)
+    if n_collapsed:
+        print(f"[filter] {n_collapsed} echo-duplicaten samengevoegd", file=sys.stderr)
 
     progress(job_id, "merge", 95, "packing segments")
     send({"type": "segments", "id": job_id, "segments": out})

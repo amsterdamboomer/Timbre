@@ -49,7 +49,8 @@ Transport/lifecycle:
 {"type":"segments","id":"…","segments":[
   {"start":0.0,"end":1.5,"text":"hello","speaker":"SPEAKER_00","confidence":0.9}
 ]}   // times in seconds; speaker null when diarization was unavailable;
-     // confidence optional
+     // confidence optional (0–1, from exp(avg_logprob); 0.3 when a suspect
+     // segment survived the hallucination filter unrepairable)
 
 {"type":"done","id":"…","mode":"whisperx|asr_only","language":"en","num_speakers":2}
 // mode tells the app which engine produced the result:
