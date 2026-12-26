@@ -1,11 +1,12 @@
-# STATUS — MyVideo
+# STATUS — Timbre
 
-**Stand**: 2026-11-24 (sessie 7, evo-x2) — Linux-versie écht gebouwd en
-smoke-getest: `dist/Timbre-x86_64.AppImage` op Ubuntu 26.04 (GNOME/Wayland
-erken Radeon 8060S, wgpu-Vulkan), 102 tests groen, clippy `-D warnings`
-schoon. FFmpeg-9-compatibiliteitsfixes in de decoder/burn/render-paden (mac
-(ffmpeg 8) draait door met dezelfde code). Debian/Arch-verify en de visuele
-acceptatie video-maker door Patrick zijn nog open.
+**Stand**: 2026-12-26 (sessie 9, Mac) — app heet **Timbre** (v0.2.0 zichtbaar
+in titel/Settings/Info.plist), repo + werkdir hernoemd naar Timbre. Nieuw:
+hallucinatiefilter in de sidecar (decode-knops + classificatie + herstel +
+echo-collapse; Dialogue-2.0-garble verdwenen), spreker-splitsing op
+woordniveau (inkortingen houden hun eigen kleur, end-to-end geverifieerd),
+per-cue spreker-dropdown + timestamps in de cue-editor. 103 Rust-tests en
+24 Python-tests groen; clippy schoon. Linux/AppImage-stand ongewijzigd.
 
 ## Live-staat
 
@@ -47,8 +48,10 @@ acceptatie video-maker door Patrick zijn nog open.
   **geen bigtech-koppeling gewenst**. Dit is de bedoelde eindstaat, geen
   tussenstap; Gatekeeper-workaround blijft in README/INSTALL-docs.
 - **Repo-privé-beleid (2026-10-26)**: GitHub-remote
-  (`amsterdamboomer/MyVideo`) is en blijft **privé**; nooit openbaar zonder
-  expliciete opdracht van Patrick; alleen ZCode commit/pusht.
+  (`amsterdamboomer/Timbre`, vóór 26-12-2026 `amsterdamboomer/MyVideo`;
+  oude URL verwijst automatisch door) is en blijft **privé**; nooit
+  openbaar zonder expliciete opdracht van Patrick; alleen ZCode
+  commit/pusht.
 
 ## Open punten
 

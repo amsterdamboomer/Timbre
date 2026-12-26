@@ -46,8 +46,9 @@ Linux machine via `scripts/make_appimage.sh`.
   **no big-tech coupling desired**. This is the intended end state, not an
   interim step; the Gatekeeper workaround stays in README/INSTALL docs.
 - **Private-repo policy (2026-10-26)**: the GitHub remote
-  (`amsterdamboomer/MyVideo`) is and stays **private**; never public
-  without Patrick's explicit instruction; only ZCode commits/pushes.
+  (`amsterdamboomer/Timbre`, before 2026-12-26 `amsterdamboomer/MyVideo`;
+  the old URL redirects automatically) is and stays **private**; never
+  public without Patrick's explicit instruction; only ZCode commits/pushes.
 
 ## Open points
 

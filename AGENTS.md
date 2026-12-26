@@ -1,12 +1,41 @@
-# AGENTS.md — MyVideo
+# AGENTS.md — Timbre
 
-**Project**: MyVideo — videospeler met spreker-gelabelde ondertitels voor
-macOS (Apple Silicon) en Linux (Rust/egui + Python-ASR-sidecar), gebouwd
-volgens de missie in de eerste sessie (2026-10-25). Engels is de taal van
-app-UI en missiedocumenten; dit bestand en STATUS.md zijn
-harness/project-documentatie (Nederlands).
+**Project**: Timbre (publieke naam; interne crates blijven `myvideo-*`) —
+videospeler met spreker-gelabelde ondertitels voor macOS (Apple Silicon) en
+Linux (Rust/egui + Python-ASR-sidecar), gebouwd volgens de missie in de
+eerste sessie (2026-10-25). Engels is de taal van app-UI en
+missiedocumenten; dit bestand en STATUS.md zijn harness/project-
+documentatie (Nederlands).
 
 ## Laatste sessie
+
+**2026-12-26 (sessie 9, Mac) — hallucinatiefilter, spreker-splitsing,
+handmatige spreker-correctie, v0.2.0; repo + map hernoemd naar Timbre.**
+
+- **Hallucinatiefilter** (sidecar): decode-knops (`condition_on_previous_
+  text=False` + expliciete drempels), per-segment classificatie (repetitie-
+  lus, vreemd script, decode-fallback, no-speech, blacklist), geïsoleerde
+  her-decode van verdachte segmenten, echo-duplicaat-collapse; `[filter]`-
+  stderr-log. 20 unittests met de echte Dialogue-2.0-garble als fixtures.
+  Volledige hertest op 2:14:55 Dialogue 2.0: vreemde-tekens-cues 2→0,
+  dubbele cues 6→1. Commit `cd080af`.
+- **Spreker-splitsing**: `split_by_speaker_words` — cues worden op
+  woordniveau gesplitst bij een sprekerwissel (whisperx labelt per woord);
+  herstelt end-to-end de verdwenen inkorting ("you forgot Patrick",
+  Dialogue 2.0) op de volledige opname: SPEAKER_01 krijgt weer een eigen
+  cue. Oorzaak was dat `condition_on_previous_text=False` langere cues
+  maakt (gem. 4,2→5,3 s) die inkortingen opslokten. Commit `13219a5`.
+- **App**: per-cue spreker-dropdown (handmatige correctie bij overlap,
+  `set_cue_speaker`, SRT write-back) + klikbare timestamps in de cue-lijst.
+- **Versie 0.2.0** zichtbaar in titel/Settings/Info.plist/dmg-script
+  (`f6369e7`).
+- **Repo hernoemd**: `github.com/amsterdamboomer/MyVideo` →
+  **`github.com/amsterdamboomer/Timbre`** (GitHub-redirect actief van de
+  oude URL); beschrijving + homepage verwijzen naar
+  https://brainfusion.nl/myvideo. Werkdir = `~/Projecten/Timbre` (map
+  hernoemd; release-binary herbouwd zodat het compile-time sidecar-pad
+  klopt). Remote-URL bijgewerkt.
+- Tests: 103 Rust + 24 Python groen; clippy `-D warnings` schoon.
 
 **2026-11-24 (sessie 8, Mac) — push-recept uitgevoerd: evo-lijn op GitHub; Mac-hertest groen; release-asset live; ZCode-media-commit opgeruimd.**
 
@@ -368,8 +397,9 @@ bijgewerkt (ZCode's taak).**
 
 ## Configuratie
 
-- Werkdir: `/Users/patrickbomer/Projecten/MyVideo`; remote:
-  `github.com/amsterdamboomer/MyVideo` — **PRIVÉ (MOET privé blijven;
+- Werkdir: `/Users/patrickbomer/Projecten/Timbre` (was `…/MyVideo`,
+  hernoemd 2026-12-26); remote:
+  `github.com/amsterdamboomer/Timbre` — **PRIVÉ (MOET privé blijven;
   nooit openbaar zonder expliciete opdracht van Patrick)**. Alleen ZCode
   commit/pusht (afpraak sessie 5, git-resolutie `8f2dc8a`/`b825307`).
 - Bouwen/runnen: zie `README.md` of skill `myvideo-build-run`.
