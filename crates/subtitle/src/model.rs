@@ -119,6 +119,25 @@ impl SubtitleDocument {
         }
     }
 
+    /// Reassign one cue to a speaker (manual correction — overlapping speech
+    /// sometimes lands in the wrong voice's cue). Resyncs the denormalized
+    /// cue name so colors and prefixes follow immediately.
+    pub fn set_cue_speaker(&mut self, cue_index: usize, speaker_id: &str) -> anyhow::Result<()> {
+        let speaker = self
+            .speakers
+            .iter()
+            .find(|s| s.id == speaker_id)
+            .ok_or_else(|| anyhow::anyhow!("unknown speaker {speaker_id}"))?
+            .clone();
+        let cue = self
+            .cues
+            .get_mut(cue_index)
+            .ok_or_else(|| anyhow::anyhow!("cue index {cue_index} out of range"))?;
+        cue.speaker_id = Some(speaker.id.clone());
+        cue.speaker_name = Some(speaker.name.clone());
+        Ok(())
+    }
+
     /// Rebuild the registry from cue speaker metadata (used after parsing).
     /// Speakers are registered in first-appearance order so palette colors
     /// stay stable; unknown names get generic labels.
@@ -271,5 +290,27 @@ mod tests {
         assert!(doc.merge_speakers(&rob, &rob).is_err());
         assert!(doc.merge_speakers("nope", &rob).is_err());
         assert_eq!(doc.speakers.len(), 1);
+    }
+
+    #[test]
+    fn set_cue_speaker_reassigns_one_cue() {
+        let mut doc = SubtitleDocument::new();
+        let a = doc.ensure_speaker("SPEAKER_00", "Josh");
+        let b = doc.ensure_speaker("SPEAKER_01", "Teun");
+        let mut cue = Cue::new(1.0, 2.0, "you forgot Patrick");
+        cue.speaker_id = Some(a.clone());
+        cue.speaker_name = Some("Josh".into());
+        doc.cues.push(cue);
+
+        doc.set_cue_speaker(0, &b).expect("reassign");
+        assert_eq!(doc.cues[0].speaker_id.as_deref(), Some("SPEAKER_01"));
+        assert_eq!(doc.cues[0].speaker_name.as_deref(), Some("Teun"));
+        // The color now follows Teun, not Josh.
+        assert_eq!(doc.cue_color(&doc.cues[0]), doc.speakers[1].color);
+
+        // Unknown speaker or cue index is an error, nothing changed.
+        assert!(doc.set_cue_speaker(0, "nope").is_err());
+        assert!(doc.set_cue_speaker(99, &a).is_err());
+        assert_eq!(doc.cues[0].speaker_id.as_deref(), Some("SPEAKER_01"));
     }
 }

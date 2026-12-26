@@ -650,8 +650,10 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
     // Mutations collected during the immutable borrow, applied afterwards.
     let mut select_cue: Option<usize> = None;
     let mut pending_text: Option<(usize, String)> = None;
+    let mut pending_speaker: Option<(usize, String)> = None;
     let mut end_edit = false;
     let mut first_cue_row: Option<egui::Rect> = None;
+    let speakers_list = doc.speakers.clone();
     egui::ScrollArea::vertical()
         .id_salt("cue_list")
         .auto_shrink(false)
@@ -689,6 +691,20 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
                     });
                     continue;
                 }
+                // Timestamp before the text (same click behaviour: enter
+                // edit mode); fixed width + monospace keeps rows aligned.
+                let ts_label = ui.add_sized(
+                    [62.0, 18.0],
+                    egui::Label::new(
+                        egui::RichText::new(fmt_time(cue.start))
+                            .monospace()
+                            .color(egui::Color32::from_gray(150)),
+                    )
+                    .sense(egui::Sense::click()),
+                );
+                if ts_label.clicked() {
+                    select_cue = Some(i);
+                }
                 let text_label = ui.add(
                     egui::Label::new(
                         egui::RichText::new(subtitle::speaker::apply_prefix(
@@ -709,6 +725,25 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
                 if text_label.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
                 }
+                // Manual speaker override — overlapping speech sometimes
+                // merges two voices into one cue; here the user gets the
+                // final say on who said a line.
+                if !speakers_list.is_empty() {
+                    egui::ComboBox::from_id_salt(("cue_spk", i))
+                        .width(110.0)
+                        .selected_text(if name.is_empty() { "—" } else { name })
+                        .show_ui(ui, |ui| {
+                            for sp in &speakers_list {
+                                let selected = sp.id == cue.speaker_id.as_deref().unwrap_or("");
+                                let label = format!("{} ({})", sp.name, sp.id);
+                                if ui.selectable_label(selected, label).clicked() {
+                                    pending_speaker = Some((i, sp.id.clone()));
+                                }
+                            }
+                        })
+                        .response
+                        .on_hover_text("Assign this line to a speaker");
+                }
             }
         });
     if select_cue.is_some() {
@@ -718,6 +753,14 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
         if let Some(doc) = &mut app.subs {
             if let Some(c) = doc.cues.get_mut(i) {
                 c.text = text;
+            }
+        }
+        app.sub_dirty = true;
+    }
+    if let Some((i, target)) = pending_speaker {
+        if let Some(doc) = &mut app.subs {
+            if let Err(e) = doc.set_cue_speaker(i, &target) {
+                app.gen_error = Some(format!("speaker reassign failed: {e:#}"));
             }
         }
         app.sub_dirty = true;
@@ -769,6 +812,9 @@ fn settings_window(app: &mut MyVideoApp, ctx: &egui::Context) {
         .open(&mut open)
         .default_width(420.0)
         .show(ctx, |ui| {
+            ui.label(format!("Timbre v{}", env!("CARGO_PKG_VERSION")));
+            ui.separator();
+
             ui.label("Transcription model");
             let models = ["tiny", "small", "medium", "large-v3"];
             egui::ComboBox::from_id_salt("model")

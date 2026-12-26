@@ -249,6 +249,73 @@ def _apply_hallucination_filter(model, segments: list[dict], audio_data,
     return kept, {"suspects": suspects, "repaired": repaired, "dropped": dropped}
 
 
+def split_by_speaker_words(segments: list[dict]) -> list[dict]:
+    """Split segments at word-level speaker changes (whisperx diarization).
+
+    A long ASR segment can span a brief interjection of another speaker; with
+    a whole-segment label the interjection inherits the main speaker's color
+    (Dialogue 2.0 26-12: Teun's "you forgot Patrick" vanished inside one 8 s
+    Josh cue). whisperx assigns a speaker per *word* — regroup consecutive
+    same-speaker words into their own cues so every speaker keeps their own
+    color, regardless of how long the ASR segments are.
+
+    Only truly stray runs fold into the previous run: a single word shorter
+    than 0.5 s (a pyannote blip at a switch). Anything else — even a 2-word
+    0.6 s interjection — keeps its own cue, so a speaker change never gets
+    absorbed into a different speaker's color.
+    """
+    MIN_SPLIT_SEC = 0.5
+    MIN_SPLIT_WORDS = 2
+
+    out: list[dict] = []
+    for seg in segments:
+        words = seg.get("words") or []
+        speakers = {w.get("speaker") for w in words if w.get("speaker")}
+        if len(speakers) <= 1 or len(words) < 2:
+            out.append(seg)
+            continue
+        runs, cur = [], [words[0]]
+        for w in words[1:]:
+            if w.get("speaker") == cur[-1].get("speaker"):
+                cur.append(w)
+            else:
+                runs.append(cur)
+                cur = [w]
+        runs.append(cur)
+
+        # Fold stray runs (one word AND very short) into the previous run
+        # until stable; a longer or multi-word run always stands alone.
+        changed = True
+        while changed and len(runs) > 1:
+            changed = False
+            for i, run in enumerate(runs):
+                dur = float(run[-1]["end"]) - float(run[0]["start"])
+                if len(run) < MIN_SPLIT_WORDS and dur < MIN_SPLIT_SEC:
+                    if i > 0:
+                        runs[i - 1].extend(run)
+                        del runs[i]
+                    else:
+                        runs[1] = run + runs[1]
+                        del runs[0]
+                    changed = True
+                    break
+
+        for run in runs:
+            text = " ".join(str(w.get("word", "")).strip() for w in run).strip()
+            if not text:
+                continue
+            out.append({
+                "start": float(run[0]["start"]),
+                "end": float(run[-1]["end"]),
+                "text": text,
+                "speaker": run[0].get("speaker"),
+                **{k: seg[k] for k in ("avg_logprob", "no_speech_prob",
+                                       "compression_ratio", "temperature")
+                   if k in seg},
+            })
+    return out
+
+
 def run_whisperx(job: dict) -> None:
     """Full pipeline: ASR → align → diarize → merged speaker segments.
 
@@ -400,6 +467,10 @@ def run_whisperx(job: dict) -> None:
                 progress(job_id, "merge", 85,
                          f"diarization unavailable ({e.__class__.__name__}) — "
                          "ASR-only result; the app will apply its fallback")
+
+    # Word-level speaker runs → their own cues (interjections keep their
+    # colour even when the ASR merged them into one long segment).
+    segments = split_by_speaker_words(segments)
 
     conf_list = _confidence_list(asr_segs)
     out = []

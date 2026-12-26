@@ -8,6 +8,66 @@ Run:  cd sidecar && .venv/bin/python -m unittest test_hallucination_filter -v
 import unittest
 
 import hallucination_filter as hf
+import transcribe
+
+
+def _word(w, start, end, spk):
+    return {"word": w, "start": start, "end": end, "speaker": spk}
+
+
+class SpeakerSplitTests(unittest.TestCase):
+    """split_by_speaker_words — an interjection inside a long ASR segment
+    must become its own cue (own speaker, own color)."""
+
+    def seg(self, words, text="original segment text"):
+        return {"start": words[0]["start"], "end": words[-1]["end"],
+                "text": text, "words": words}
+
+    def test_interjection_gets_own_cue(self):
+        A, B = "SPEAKER_00", "SPEAKER_01"
+        words = [
+            _word("So,", 10.0, 10.3, A), _word("the", 10.4, 10.6, A),
+            _word("purpose", 10.7, 11.2, A), _word("today", 11.3, 11.8, A),
+            _word("We", 12.0, 12.2, B), _word("have", 12.3, 12.6, B),
+            _word("Patrick.", 12.7, 13.1, B),
+            _word("Oh,", 13.5, 13.7, A), _word("Patrick.", 13.8, 14.1, A),
+        ]
+        out = transcribe.split_by_speaker_words([self.seg(words)])
+        self.assertEqual(len(out), 3)
+        self.assertEqual([s["speaker"] for s in out], [A, B, A])
+        self.assertEqual(out[1]["text"], "We have Patrick.")
+        self.assertAlmostEqual(out[1]["start"], 12.0)
+        self.assertAlmostEqual(out[1]["end"], 13.1)
+        # Timing never overlaps the neighbours.
+        self.assertLessEqual(out[0]["end"], out[1]["start"])
+        self.assertLessEqual(out[1]["end"], out[2]["start"])
+
+    def test_undersized_run_folds_into_previous(self):
+        A, B = "SPEAKER_00", "SPEAKER_01"
+        words = [
+            _word("Welcome", 1.0, 1.6, A), _word("everyone.", 1.7, 2.2, A),
+            _word("eh", 5.0, 5.1, B),
+            _word("So", 5.2, 5.5, A), _word("the", 5.6, 5.8, A),
+        ]
+        out = transcribe.split_by_speaker_words([self.seg(words)])
+        self.assertEqual(len(out), 2)
+        self.assertEqual([s["speaker"] for s in out], [A, A])
+        self.assertEqual(out[0]["text"], "Welcome everyone. eh")
+        self.assertAlmostEqual(out[0]["end"], 5.1)
+
+    def test_single_speaker_segment_untouched(self):
+        A = "SPEAKER_00"
+        words = [_word("Hello", 0.0, 0.5, A), _word("there.", 0.6, 1.0, A)]
+        seg = self.seg(words)
+        out = transcribe.split_by_speaker_words([seg])
+        self.assertEqual(len(out), 1)
+        self.assertIs(out[0], seg)  # original object, text untouched
+
+    def test_no_words_passthrough(self):
+        seg = {"start": 0.0, "end": 1.0, "text": "plain"}
+        out = transcribe.split_by_speaker_words([seg])
+        self.assertEqual(len(out), 1)
+        self.assertIs(out[0], seg)
 
 
 class ForeignScriptTests(unittest.TestCase):
