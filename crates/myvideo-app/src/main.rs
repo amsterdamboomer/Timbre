@@ -12,7 +12,7 @@ fn main() -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1024.0, 640.0])
-            .with_title("Timbre")
+            .with_title(concat!("Timbre v", env!("CARGO_PKG_VERSION")))
             .with_drag_and_drop(true),
         ..Default::default()
     };

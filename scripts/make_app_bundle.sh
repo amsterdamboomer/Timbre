@@ -27,7 +27,12 @@ ICN=""; if command -v /usr/bin/qlmanage >/dev/null 2>&1; then
 fi
 [ -f "$ICN" ] && cp -f "$ICN" "$RESOURCES/Timbre.icns"
 
-cat > "$CONTENTS/Info.plist" << 'EOF'
+# Bundle version comes from the workspace version (same source as the
+# window title and make_dmg.sh), so all three always agree.
+VERSION=$(cargo metadata --no-deps --format-version 1 2>/dev/null \
+    | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"]=="myvideo-app"))')
+
+cat > "$CONTENTS/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -38,7 +43,7 @@ cat > "$CONTENTS/Info.plist" << 'EOF'
     <key>CFBundleDisplayName</key><string>Timbre</string>
     <key>CFBundleIconFile</key><string>Timbre</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleShortVersionString</key><string>${VERSION}</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>12.0</string>
     <key>NSHighResolutionCapable</key><true/>
