@@ -47,11 +47,10 @@ per-cue spreker-dropdown + timestamps in de cue-editor. 103 Rust-tests en
   blijven ongetekend — geen Apple Developer-account, geen notarisering;
   **geen bigtech-koppeling gewenst**. Dit is de bedoelde eindstaat, geen
   tussenstap; Gatekeeper-workaround blijft in README/INSTALL-docs.
-- **Repo-privé-beleid (2026-10-26)**: GitHub-remote
-  (`amsterdamboomer/Timbre`, vóór 26-12-2026 `amsterdamboomer/MyVideo`;
-  oude URL verwijst automatisch door) is en blijft **privé**; nooit
-  openbaar zonder expliciete opdracht van Patrick; alleen ZCode
-  commit/pusht.
+- **Repo-zichtbaarheid (gewijzigd 2026-12-26, opdracht Patrick)**:
+  `amsterdamboomer/Timbre` is **publiek** (vóór 26-12 privé; oude URL
+  `amsterdamboomer/MyVideo` verwijst automatisch door; secrets-scan van
+  tree + historie was schoon vóór de wissel).
 
 ## Open punten
 

@@ -45,10 +45,10 @@ Linux machine via `scripts/make_appimage.sh`.
   app/DMG stay unsigned — no Apple Developer account, no notarization;
   **no big-tech coupling desired**. This is the intended end state, not an
   interim step; the Gatekeeper workaround stays in README/INSTALL docs.
-- **Private-repo policy (2026-10-26)**: the GitHub remote
-  (`amsterdamboomer/Timbre`, before 2026-12-26 `amsterdamboomer/MyVideo`;
-  the old URL redirects automatically) is and stays **private**; never
-  public without Patrick's explicit instruction; only ZCode commits/pushes.
+- **Repo visibility (changed 2026-12-26, Patrick's instruction)**:
+  `amsterdamboomer/Timbre` is **public** (private before 26-12; the old URL
+  `amsterdamboomer/MyVideo` redirects automatically; a secrets scan of the
+  tree + history was clean before the switch).
 
 ## Open points
 

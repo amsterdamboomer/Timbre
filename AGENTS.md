@@ -399,8 +399,9 @@ bijgewerkt (ZCode's taak).**
 
 - Werkdir: `/Users/patrickbomer/Projecten/Timbre` (was `…/MyVideo`,
   hernoemd 2026-12-26); remote:
-  `github.com/amsterdamboomer/Timbre` — **PRIVÉ (MOET privé blijven;
-  nooit openbaar zonder expliciete opdracht van Patrick)**. Alleen ZCode
+  `github.com/amsterdamboomer/Timbre` — **PUBLIEK sinds 2026-12-26 op
+  expliciete opdracht van Patrick** (vóór die datum privé; secrets-scan
+  van tree + historie was schoon vóór de wissel). Alleen ZCode
   commit/pusht (afpraak sessie 5, git-resolutie `8f2dc8a`/`b825307`).
 - Bouwen/runnen: zie `README.md` of skill `myvideo-build-run`.
 - Skills (user-scope): `myvideo-build-run`, `subtitle-format-specs` (M1).
