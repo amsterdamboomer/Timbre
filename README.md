@@ -55,8 +55,9 @@ macOS (Apple Silicon) with Homebrew:
 
 ```bash
 ./scripts/doctor.sh            # preflight: checks everything below, with hints
-brew install ffmpeg rust      # rustc/cargo + ffmpeg/ffprobe
-brew install uv               # used by the sidecar setup (Python 3.11 venv)
+brew install ffmpeg rust      # ffmpeg/ffprobe + a Rust toolchain (rustc/cargo)
+brew install uv               # sidecar setup (Python 3.11 venv); also installs soldr
+uv tool install 'soldr==0.9.69'   # build front end: every Rust command below runs as `soldr cargo …`
 ```
 
 Linux (Ubuntu/Debian/Arch): see **[docs/INSTALL-LINUX.md](docs/INSTALL-LINUX.md)**
@@ -66,24 +67,27 @@ for the per-distro package list, rustup setup, and the AppImage
 ## Build & run
 
 ```bash
-git init'd workspace at: /Users/patrickbomer/Projecten/MyVideo
-cd /Users/patrickbomer/Projecten/MyVideo
-cargo run --release
+cd Timbre                     # your checkout of this repository
+soldr cargo run --release
 ```
+
+Every Rust command goes through `soldr` (`soldr cargo …`), never bare `cargo`.
+Without a `rust-toolchain.toml`, soldr uses rustup's default `stable` channel
+(this build: rustc 1.95.0 on macOS 27).
 
 First launch shows a drop target — drop a video on it or use **Open…**.
 
 Quality gates (kept green in CI-style runs):
 
 ```bash
-cargo fmt
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+soldr cargo fmt
+soldr cargo clippy --workspace --all-targets -- -D warnings
+soldr cargo test --workspace
 ```
 
-Optional `.app` bundle + disk image:
-`scripts/make_app_bundle.sh && scripts/make_dmg.sh` → `dist/MyVideo.app`,
-`dist/MyVideo-<version>-<arch>.dmg` (unsigned; see Troubleshooting).
+Optional `.app` bundle + disk image (after `soldr cargo build --release`):
+`scripts/make_app_bundle.sh && scripts/make_dmg.sh` → `dist/Timbre.app`,
+`dist/Timbre-<version>-<arch>.dmg` (unsigned; see Troubleshooting).
 
 ## Model & Hugging Face setup (speaker diarization)
 
@@ -123,7 +127,7 @@ fullscreen.
 
 ```bash
 scripts/make_fixture.sh        # ~1 min; needs macOS say + ffmpeg
-cargo test --workspace         # acceptance tests use the fixture when present
+soldr cargo test --workspace   # acceptance tests use the fixture when present
 ```
 
 Creates `fixtures/fixture.mp4` (≈2 min, two alternating `say` voices) plus a

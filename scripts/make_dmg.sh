@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 APP="dist/Timbre.app"
 [ -d "$APP" ] || { echo "dist/Timbre.app missing — run: scripts/make_app_bundle.sh" >&2; exit 1; }
 
-VERSION=$(cargo metadata --no-deps --format-version 1 2>/dev/null \
+VERSION=$(soldr cargo metadata --no-deps --format-version 1 2>/dev/null \
     | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"]=="myvideo-app"))')
 ARCH=$(uname -m)
 DMG="dist/Timbre-${VERSION}-${ARCH}.dmg"

@@ -18,14 +18,14 @@ cd "$(dirname "$0")/.."
 
 [ "$(uname -s)" = "Linux" ] || { echo "run this on Linux (on macOS use make_app_bundle.sh)" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1; }
-need cargo || { echo "cargo missing — install rustup first (docs/INSTALL-LINUX.md)" >&2; exit 1; }
+need soldr || { echo "soldr missing — install it with 'uv tool install --upgrade soldr' (docs/INSTALL-LINUX.md)" >&2; exit 1; }
 
 ARCH=$(uname -m)
 BUILD="$(pwd)/target/appimage"
 APPDIR="$BUILD/Timbre.AppDir"
 
 echo "· building release binary…"
-cargo build --release
+soldr cargo build --release
 
 echo "· assembling AppDir…"
 rm -rf "$BUILD"

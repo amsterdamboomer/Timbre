@@ -6,8 +6,8 @@ commands are repeatable from a fresh clone of this workspace.
 ## 0. One-time setup
 
 ```bash
-cd /Users/patrickbomer/Projecten/MyVideo
-cargo run --release            # build + launch (logs → ~/Library/.../MyVideo/logs)
+cd Timbre
+soldr cargo run --release     # build + launch (logs → ~/Library/.../MyVideo/logs)
 cd sidecar && ./setup.sh       # Python venv: whisperx 3.3.1 + torch 2.6.0 (pinned)
 ```
 
@@ -100,7 +100,7 @@ and `PlayResX/Y` = the probed video resolution.
 ## 6. Verify (the acceptance suite)
 
 ```bash
-cargo test --workspace   # 4 acceptance tests run against fixtures/ when present
+soldr cargo test --workspace   # 4 acceptance tests run against fixtures/ when present
 ```
 
 `tests/acceptance_test.rs` covers: `[Jan]:` cues parse to a colored speaker

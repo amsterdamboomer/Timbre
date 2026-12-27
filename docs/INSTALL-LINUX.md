@@ -38,6 +38,13 @@ sudo pacman -S --needed base-devel pkgconf alsa-lib ffmpeg rust git curl
 
 (`rust` via pacman is recent genoeg; rustup mag ook.)
 
+Builds lopen via **soldr** (`soldr cargo …` in plaats van kale `cargo`); installeer het met uv:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv tool install 'soldr==0.9.69'
+```
+
 ### Grafische runtime-bibliotheken
 
 De app gebruikt standaard X11 én Wayland (eframe). Op gewone desktop-
@@ -55,11 +62,11 @@ installeer `xdg-desktop-portal-wlr` + `xdg-desktop-portal-gtk`.
 ## 2. Bouwen en starten
 
 ```bash
-git clone <repo> MyVideo && cd MyVideo   # of de bestaande checkout
-cargo run --release
+git clone https://github.com/amsterdamboomer/Timbre.git Timbre && cd Timbre   # of de bestaande checkout
+soldr cargo run --release
 ```
 
-Kwaliteitspoorten: `cargo fmt && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
+Kwaliteitspoorten: `soldr cargo fmt && soldr cargo clippy --workspace --all-targets -- -D warnings && soldr cargo test --workspace`
 (de fixture-acceptatietests skippen netjes zonder `fixtures/`; het
 fixture-script zelf is macOS-only vanwege `say`).
 
