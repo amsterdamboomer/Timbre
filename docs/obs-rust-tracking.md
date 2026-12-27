@@ -300,5 +300,40 @@ A/B-meting die de keuze onderbouwt: BlackHole-pad (Desktop Audio) −91 dB versu
 SCK-pad (Systeemgeluid) −22.8 dB bij dezelfde toon. BlackHole 16ch bestaat wel
 maar krijgt niets aangeleverd; de SCK-bron is apparaat-onafhankelijk.
 
+## 12. 2026-12-27 — checkout gerebased op upstream + eerste lokale soldr-build
+
+§1 zei "build-from-source bewust niet gedaan". Dat is nu één keer wel gedaan,
+beperkt tot de Rust-workspace (niet de volledige OBS-app met Qt/CMake).
+
+- **Rebase**: `git fetch origin && git rebase --autostash origin/master` bracht de
+  checkout van `cc5014e` (4 nov) naar `dfb5450` (27 dec, 2201 commits,
+  fast-forward; er waren geen lokale commits). Backup-branch
+  `backup/master-pre-rebase-2026-12-27`. De clone blijft shallow. Upstream
+  pinnt `nightly-2026-11-13` (`rust-toolchain.toml`) en gebruikt soldr 0.9.69.
+- **`kernal-api`** (github.com/forge-ci/kernal-api) is **geen** onderdeel van
+  obs-studio: het komt nergens in de boom, de `Cargo.lock` of de obs-rust-organisatie
+  voor. Het is een crate die in soldr's eigen vendor-boom zit (`_vender/kernal-api`).
+- **Bouwen via soldr** (repo-regel: `soldr cargo …`, nooit kale cargo; vanaf de
+  repo-root, niet vanuit `rust/`):
+  ```bash
+  export PATH="$HOME/.local/bin:$PATH"      # uv-tool-shim van soldr 0.9.69
+  cd OBS-Stusio-RUST
+  soldr toolchain ensure                     # zet de gepinde nightly + rustfmt/clippy
+  SOLDR_LINKER=default soldr cargo build      # zie linker-opmerking hieronder
+  ```
+  Resultaat op deze Mac: 56 van de 60 workspace-crates met artefacten; de 4
+  zonder zijn platform-gebonden (D3D11, ASIO, VST3-native). De 42 glad-symbolen
+  zitten in `target/debug/libobs_graphics_opengl.dylib`.
+- **Linker-omzeiling `SOLDR_LINKER=default`**: zonder die optie kiest de upstream
+  `[workspace.metadata.soldr] linker = "reld"`, wat op macOS een brug naar
+  `ld64.lld` is. Die faalt hier in de link van `obs-graphics-opengl`: de glad-code
+  (`deps/glad/src/glad.c`, via de `cc`-crate) levert common symbols en de linker
+  haalt de archief-member niet binnen ("undefined symbol: glad_gl…"). Met de
+  standaard Apple-linker linkt het wel. De repo kent deze opt-out zelf
+  (`OBS_LINKER=default` → `SOLDR_LINKER=default`, docs/ci-tooling.md §reld).
+  Niet gerapporteerd bij obs-rust/forge-ci (pas na "go").
+- **Niet gedaan**: `./lint`, `./unittest` (Tier 2 vraagt Docker; niet geïnstalleerd),
+  volledige OBS-app-build. Soldr's Forge-CI-koppeling staat uit: alles bouwt lokaal.
+
 
 
