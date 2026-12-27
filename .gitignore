@@ -1,5 +1,5 @@
-# Build artifacts
-/target/
+# Build artifacts (any depth: also covers dylints/*/target/)
+target/
 /dist/
 
 # Generated app-icon binaries (reproducible from branding/mark/timbre-icon.svg
@@ -17,10 +17,14 @@
 # Python sidecar
 sidecar/.venv/
 sidecar/*.err
+sidecar/*.bak*
 __pycache__/
 
 # ZCode local state
 .zcode/
+
+# soldr tool state (dylint cook locks, fallback-scrub markers) — any depth
+.soldr-*
 
 # Local session / prompt logs (not repo content)
 sessie/

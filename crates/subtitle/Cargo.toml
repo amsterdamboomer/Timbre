@@ -3,6 +3,7 @@ name = "subtitle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "SRT/WebVTT/ASS parsing + serialization, speaker model, colors, offset (M2)"
 
 [lints]
@@ -11,7 +12,6 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

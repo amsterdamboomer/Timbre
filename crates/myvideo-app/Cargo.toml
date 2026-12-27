@@ -3,6 +3,7 @@ name = "myvideo-app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "Timbre — video player with speaker-labeled subtitles (UI shell)"
 
 [lints]
