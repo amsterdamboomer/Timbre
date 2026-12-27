@@ -186,3 +186,10 @@ unsigned by design — no Apple Developer coupling. Platform targets are
 macOS Apple Silicon + Linux (no Intel-Mac build — the ASR stack no longer
 ships macOS-x86 wheels). See `docs/ASSUMPTIONS.md` for every recorded
 assumption.
+
+## Thanks
+
+Thanks to tips from Zach Vorhies ([@zackees](https://github.com/zackees)), this is
+an improved version! His advice — compile Rust with
+[soldr](https://github.com/forge-ci/soldr) instead of plain cargo — is how Timbre
+has been built since 0.2.1.
