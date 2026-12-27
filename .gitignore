@@ -34,3 +34,6 @@ myanonmail-video/
 # Clip-werkdata (grote mp4's/srt/log/png per clip — git = code, geen data)
 clips/
 .DS_Store
+
+# Local-only checkout of the OBS Rust edition (obs-rust/obs-studio); not part of Timbre
+/OBS-Stusio-RUST/
