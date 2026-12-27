@@ -1,0 +1,7 @@
+# The Dylint driver needs rustc-private; the fleet's dated nightly for Dylint 6.6.
+# It stays in its own partition: the workspace itself builds on the stable pin
+# in the root rust-toolchain.toml.
+[toolchain]
+channel = "nightly-2026-11-13"
+components = ["rustc-dev", "llvm-tools-preview", "rust-src"]
+profile = "minimal"

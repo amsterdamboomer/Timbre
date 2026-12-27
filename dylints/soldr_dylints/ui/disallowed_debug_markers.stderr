@@ -1,0 +1,22 @@
+error: delete the `dbg!` call before merging; production sources must not contain debug markers, use `tracing` instead
+  --> $DIR/disallowed_debug_markers.rs:3:8
+   |
+LL |     if dbg!(n) == 3 {
+   |        ^^^^^^^
+   |
+   = note: `#[deny(ban_debug_macros)]` on by default
+
+error: delete the `todo!` call before merging; production sources must not contain debug markers, use `tracing` instead
+  --> $DIR/disallowed_debug_markers.rs:4:16
+   |
+LL |         return todo!("choose a behaviour for three");
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: delete the `unimplemented!` call before merging; production sources must not contain debug markers, use `tracing` instead
+  --> $DIR/disallowed_debug_markers.rs:7:9
+   |
+LL |         unimplemented!("not implemented yet")
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 3 previous errors
+
