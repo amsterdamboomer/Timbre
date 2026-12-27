@@ -7,7 +7,7 @@ commands are repeatable from a fresh clone of this workspace.
 
 ```bash
 cd Timbre
-soldr cargo run --release     # build + launch (logs → ~/Library/.../MyVideo/logs)
+soldr run --release           # build + launch (logs → ~/Library/.../MyVideo/logs)
 cd sidecar && ./setup.sh       # Python venv: whisperx 3.3.1 + torch 2.6.0 (pinned)
 ```
 

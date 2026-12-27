@@ -6,8 +6,8 @@ Notable changes to Timbre, newest first. Dates are the day a version was built o
 
 ### Changed
 
-- The macOS release build is now made with [soldr](https://github.com/forge-ci/soldr) 0.9.69 (`soldr cargo build --release`, `rustc` 1.95.0 stable) instead of a plain `cargo` build. The application code is the same as in 0.2.0; the version shown in the window title, in Settings and in the app bundle is now 0.2.1.
-- The build instructions (README, Linux install docs, DEMO) and the scripts (`doctor.sh`, app bundle, DMG, AppImage) now run every Rust command as `soldr cargo …` instead of bare `cargo`; `doctor.sh` checks that `soldr` is installed.
+- The macOS release build is now made with [soldr](https://github.com/forge-ci/soldr) 0.9.69 (`soldr build --release`, `rustc` 1.95.0 stable) instead of a build started with the `cargo` command directly. The application code is the same as in 0.2.0; the version shown in the window title, in Settings and in the app bundle is now 0.2.1.
+- The build instructions (README, Linux install docs, DEMO) and the scripts (`doctor.sh`, app bundle, DMG, AppImage) now run every Rust command through `soldr` in its own verb form (`soldr build`, `soldr run`, `soldr clippy`, `soldr fmt`); the test suite runs as `soldr cargo test` because soldr's own `test` verb is a separate flow that needs a pinned toolchain. `doctor.sh` checks that `soldr` is installed.
 
 ### Added
 

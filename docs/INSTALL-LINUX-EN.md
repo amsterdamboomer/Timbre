@@ -38,7 +38,7 @@ sudo pacman -S --needed base-devel pkgconf alsa-lib ffmpeg rust git curl
 
 (`rust` via pacman is recent enough; rustup works too.)
 
-Builds run through **soldr** (`soldr cargo …` instead of bare `cargo`); install it with uv:
+Builds run through **soldr** (`soldr build`, `soldr run`); install it with uv:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -63,10 +63,10 @@ install `xdg-desktop-portal-wlr` + `xdg-desktop-portal-gtk`.
 
 ```bash
 git clone https://github.com/amsterdamboomer/Timbre.git Timbre && cd Timbre   # or your existing checkout
-soldr cargo run --release
+soldr run --release
 ```
 
-Quality gates: `soldr cargo fmt && soldr cargo clippy --workspace --all-targets -- -D warnings && soldr cargo test --workspace`
+Quality gates: `soldr fmt && soldr clippy --workspace --all-targets -- -D warnings && soldr cargo test --workspace`
 (the fixture acceptance tests skip cleanly without `fixtures/`; the fixture
 script itself is macOS-only because of `say`).
 

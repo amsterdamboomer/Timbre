@@ -12,9 +12,9 @@ per-cue spreker-dropdown + timestamps in de cue-editor. 103 Rust-tests en
 
 | Onderdeel | Status |
 |---|---|
-| `cargo build --release` | ✅ (arm64 macOS + x86_64 Linux, zelfde code) |
-| `cargo test --workspace` | ✅ 102 tests (incl. E2E-render + cancel-path; was 87 in sessie 4) |
-| `cargo clippy --workspace --all-targets -- -D warnings` | ✅ schoon |
+| `soldr build --release` | ✅ (arm64 macOS + x86_64 Linux, zelfde code) |
+| `soldr cargo test --workspace` | ✅ 102 tests (incl. E2E-render + cancel-path; was 87 in sessie 4) |
+| `soldr clippy --workspace --all-targets -- -D warnings` | ✅ schoon |
 | App-launch | ✅ draait, logt naar platform-datadir (macOS: `~/Library/Application Support/MyVideo/logs/`, Linux: `~/.local/share/MyVideo/logs/`) |
 | Echte ASR-run + diarization | ✅ sessie 3: large-v3, 5 echte sprekers |
 | Dialogen + crash-fixes | ✅ sessie 3: async sheets, transcript direct als `<video>.srt` |

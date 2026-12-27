@@ -2,7 +2,7 @@
 # make_appimage.sh — build a Timbre AppImage (run this ON the Linux machine).
 #
 # Prerequisites (see docs/INSTALL-LINUX.md):
-#   rustup/cargo, ffmpeg on PATH, and one of curl/wget for the linuxdeploy
+#   soldr (it drives the Rust toolchain), ffmpeg on PATH, and one of curl/wget for the linuxdeploy
 #   download (or set LINUXDEPLOY=/path/to/linuxdeploy to skip the download).
 #
 # Usage:  ./scripts/make_appimage.sh
@@ -25,7 +25,7 @@ BUILD="$(pwd)/target/appimage"
 APPDIR="$BUILD/Timbre.AppDir"
 
 echo "· building release binary…"
-soldr cargo build --release
+soldr build --release
 
 echo "· assembling AppDir…"
 rm -rf "$BUILD"

@@ -10,9 +10,9 @@ Linux machine via `scripts/make_appimage.sh`.
 
 | Component | Status |
 |---|---|
-| `cargo build --release` | ✅ (arm64; Apple-Silicon-only decision recorded) |
-| `cargo test --workspace` | ✅ 87 tests (incl. render E2E + cancel path) |
-| `cargo clippy --workspace --all-targets -- -D warnings` | ✅ clean |
+| `soldr build --release` | ✅ (arm64; Apple-Silicon-only decision recorded) |
+| `soldr cargo test --workspace` | ✅ 87 tests (incl. render E2E + cancel path) |
+| `soldr clippy --workspace --all-targets -- -D warnings` | ✅ clean |
 | App launch | ✅ runs, logs to the platform data dir (macOS: `~/Library/Application Support/MyVideo/logs/`, Linux: `~/.local/share/MyVideo/logs/`) |
 | Real ASR run + diarization | ✅ session 3: large-v3, 5 real speakers |
 | Dialogs + crash fixes | ✅ session 3: async sheets, transcript saved instantly as `<video>.srt` |

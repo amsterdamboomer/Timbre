@@ -313,13 +313,13 @@ beperkt tot de Rust-workspace (niet de volledige OBS-app met Qt/CMake).
 - **`kernal-api`** (github.com/forge-ci/kernal-api) is **geen** onderdeel van
   obs-studio: het komt nergens in de boom, de `Cargo.lock` of de obs-rust-organisatie
   voor. Het is een crate die in soldr's eigen vendor-boom zit (`_vender/kernal-api`).
-- **Bouwen via soldr** (repo-regel: `soldr cargo …`, nooit kale cargo; vanaf de
+- **Bouwen via soldr** (repo-regel: alles via soldr, de `cargo`-opdracht nooit rechtstreek; vanaf de
   repo-root, niet vanuit `rust/`):
   ```bash
   export PATH="$HOME/.local/bin:$PATH"      # uv-tool-shim van soldr 0.9.69
   cd OBS-Stusio-RUST
   soldr toolchain ensure                     # zet de gepinde nightly + rustfmt/clippy
-  SOLDR_LINKER=default soldr cargo build      # zie linker-opmerking hieronder
+  SOLDR_LINKER=default soldr build        # zie linker-opmerking hieronder
   ```
   Resultaat op deze Mac: 56 van de 60 workspace-crates met artefacten; de 4
   zonder zijn platform-gebonden (D3D11, ASIO, VST3-native). De 42 glad-symbolen

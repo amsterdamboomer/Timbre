@@ -23,7 +23,6 @@ have() { command -v "$1" >/dev/null 2>&1; }
 hint_for() {
     if have brew; then
         case "$1" in
-            rustc|cargo) hint "brew install rust" ;;
             soldr) hint "brew install uv && uv tool install --upgrade soldr" ;;
             ffmpeg|ffprobe) hint "brew install ffmpeg" ;;
             uv) hint "brew install uv" ;;
@@ -31,7 +30,6 @@ hint_for() {
         esac
     elif have apt-get; then
         case "$1" in
-            rustc|cargo) hint "sudo apt install cargo (or: curl https://sh.rustup.rs -sSf | sh)" ;;
             soldr) hint "curl -LsSf https://astral.sh/uv/install.sh | sh && uv tool install --upgrade soldr" ;;
             ffmpeg|ffprobe) hint "sudo apt install ffmpeg" ;;
             uv) hint "curl -LsSf https://astral.sh/uv/install.sh | sh" ;;
@@ -39,7 +37,6 @@ hint_for() {
         esac
     elif have pacman; then
         case "$1" in
-            rustc|cargo) hint "sudo pacman -S rust" ;;
             soldr) hint "sudo pacman -S uv && uv tool install --upgrade soldr" ;;
             ffmpeg|ffprobe) hint "sudo pacman -S ffmpeg" ;;
             uv) hint "sudo pacman -S uv (or: curl -LsSf https://astral.sh/uv/install.sh | sh)" ;;
@@ -77,9 +74,7 @@ echo "MyVideo/Timbre preflight — $(uname -s) $(uname -m)"
 echo
 
 echo "== Required to build & run =="
-check_required cargo --version
-check_required rustc --version
-check_required soldr version       # build front end: every Rust command runs as `soldr cargo …`
+check_required soldr version       # build front end: every Rust command runs through soldr
 check_required ffmpeg -version
 check_required ffprobe -version
 check_required uv --version
@@ -104,9 +99,9 @@ fi
 echo
 if [ "$missing_required" -gt 0 ]; then
     echo "RESULT: $missing_required required tool(s) missing — fix the → lines above, then build:"
-    echo "  soldr cargo run --release"
+    echo "  soldr run --release"
     exit 1
 fi
-echo "RESULT: all required tools present. Build with: soldr cargo run --release"
+echo "RESULT: all required tools present. Build with: soldr run --release"
 [ "$missing_optional" -gt 0 ] && echo "($missing_optional optional item(s) absent — see above)"
 exit 0

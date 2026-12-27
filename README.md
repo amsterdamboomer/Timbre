@@ -26,7 +26,7 @@ what changed in each version is listed in [CHANGELOG.md](CHANGELOG.md).
 Check your machine before building:
 
 ```bash
-./scripts/doctor.sh            # verifies soldr, cargo/rustc, ffmpeg/ffprobe, uv — with install hints
+./scripts/doctor.sh            # verifies soldr, ffmpeg/ffprobe, uv — with install hints
 ```
 
 ## Features
@@ -55,9 +55,9 @@ macOS (Apple Silicon) with Homebrew:
 
 ```bash
 ./scripts/doctor.sh            # preflight: checks everything below, with hints
-brew install ffmpeg rust      # ffmpeg/ffprobe + a Rust toolchain (rustc/cargo)
+brew install ffmpeg rust      # ffmpeg/ffprobe + the Rust compiler toolchain that soldr drives
 brew install uv               # sidecar setup (Python 3.11 venv); also installs soldr
-uv tool install 'soldr==0.9.69'   # build front end: every Rust command below runs as `soldr cargo …`
+uv tool install 'soldr==0.9.69'   # build front end: every Rust command below runs through soldr
 ```
 
 Linux (Ubuntu/Debian/Arch): see **[docs/INSTALL-LINUX.md](docs/INSTALL-LINUX.md)**
@@ -69,24 +69,28 @@ Ubuntu 26.04 and need glibc 2.43 or newer; on an older distribution, build from 
 
 ```bash
 cd Timbre                     # your checkout of this repository
-soldr cargo run --release
+soldr run --release
 ```
 
-Every Rust command goes through `soldr` (`soldr cargo …`), never bare `cargo`.
-Without a `rust-toolchain.toml`, soldr uses rustup's default `stable` channel
-(this build: rustc 1.95.0 on macOS 27).
+Every Rust command goes through `soldr` (`soldr build`, `soldr clippy`, `soldr fmt`,
+`soldr run`; see the note on tests below). Without a `rust-toolchain.toml`, soldr uses
+rustup's default `stable` channel (this build: rustc 1.95.0 on macOS 27).
 
 First launch shows a drop target — drop a video on it or use **Open…**.
 
 Quality gates (kept green in CI-style runs):
 
 ```bash
-soldr cargo fmt
-soldr cargo clippy --workspace --all-targets -- -D warnings
-soldr cargo test --workspace
+soldr fmt
+soldr clippy --workspace --all-targets -- -D warnings
+soldr cargo test --workspace      # the test suite (soldr's own `test` verb is a different flow, see note)
 ```
 
-Optional `.app` bundle + disk image (after `soldr cargo build --release`):
+Note on tests: `soldr test` is soldr's own ci-test flow and needs a pinned toolchain
+(`rust-toolchain.toml`), which this project does not have. The test suite itself therefore
+runs as `soldr cargo test`.
+
+Optional `.app` bundle + disk image (after `soldr build --release`):
 `scripts/make_app_bundle.sh && scripts/make_dmg.sh` → `dist/Timbre.app`,
 `dist/Timbre-<version>-<arch>.dmg` (unsigned; see Troubleshooting).
 
@@ -128,7 +132,7 @@ fullscreen.
 
 ```bash
 scripts/make_fixture.sh        # ~1 min; needs macOS say + ffmpeg
-soldr cargo test --workspace   # acceptance tests use the fixture when present
+soldr cargo test --workspace    # acceptance tests use the fixture when present
 ```
 
 Creates `fixtures/fixture.mp4` (≈2 min, two alternating `say` voices) plus a

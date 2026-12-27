@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BIN="target/release/myvideo"
-[ -x "$BIN" ] || { echo "release binary missing — run: soldr cargo build --release" >&2; exit 1; }
+[ -x "$BIN" ] || { echo "release binary missing — run: soldr build --release" >&2; exit 1; }
 
 APP="dist/Timbre.app"
 CONTENTS="$APP/Contents"
@@ -29,7 +29,7 @@ fi
 
 # Bundle version comes from the workspace version (same source as the
 # window title and make_dmg.sh), so all three always agree.
-VERSION=$(soldr cargo metadata --no-deps --format-version 1 2>/dev/null \
+VERSION=$(soldr metadata --no-deps --format-version 1 2>/dev/null \
     | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"]=="myvideo-app"))')
 
 cat > "$CONTENTS/Info.plist" << EOF
