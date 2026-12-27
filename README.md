@@ -55,9 +55,9 @@ macOS (Apple Silicon) with Homebrew:
 
 ```bash
 ./scripts/doctor.sh            # preflight: checks everything below, with hints
-brew install ffmpeg rust      # ffmpeg/ffprobe + the Rust compiler toolchain that soldr drives
+brew install ffmpeg            # ffmpeg/ffprobe (playback, audio extraction, rendering)
 brew install uv               # sidecar setup (Python 3.11 venv); also installs soldr
-uv tool install 'soldr==0.9.69'   # build front end: every Rust command below runs through soldr
+uv tool install 'soldr==0.9.69'   # build front end; the Rust toolchain is pinned in rust-toolchain.toml
 ```
 
 Linux (Ubuntu/Debian/Arch): see **[docs/INSTALL-LINUX.md](docs/INSTALL-LINUX.md)**
@@ -73,8 +73,11 @@ soldr run --release
 ```
 
 Every Rust command goes through `soldr` (`soldr build`, `soldr clippy`, `soldr fmt`,
-`soldr run`; see the note on tests below). Without a `rust-toolchain.toml`, soldr uses
-rustup's default `stable` channel (this build: rustc 1.95.0 on macOS 27).
+`soldr run`; see the note on tests below). The Rust toolchain is pinned to 1.100.1 in
+`rust-toolchain.toml`, and `soldr toolchain ensure` installs it when it is missing. The
+repository follows the Forge CI build policy for soldr users: the shipped targets and
+lint steps, the fleet toolchain declaration and the canonical dev profile are declared
+in `Cargo.toml`.
 
 First launch shows a drop target — drop a video on it or use **Open…**.
 
@@ -86,9 +89,11 @@ soldr clippy --workspace --all-targets -- -D warnings
 soldr cargo test --workspace      # the test suite (soldr's own `test` verb is a different flow, see note)
 ```
 
-Note on tests: `soldr test` is soldr's own ci-test flow and needs a pinned toolchain
-(`rust-toolchain.toml`), which this project does not have. The test suite itself therefore
-runs as `soldr cargo test`.
+Note on tests: `soldr test` is soldr's own ci-test flow; it also requires a Dylint
+library declared in the repository, which this project does not ship. The test suite
+itself therefore runs as `soldr cargo test`. `soldr lint` checks every declared target,
+including the Linux one, which soldr can only prepare on a Linux host; on macOS run
+`soldr clippy`.
 
 Optional `.app` bundle + disk image (after `soldr build --release`):
 `scripts/make_app_bundle.sh && scripts/make_dmg.sh` → `dist/Timbre.app`,

@@ -2,6 +2,12 @@
 
 Notable changes to Timbre, newest first. Dates are the day a version was built or released.
 
+## Unreleased
+
+### Changed
+
+- Build policy from Forge CI applied to the repository (the soldr guidelines by Zach Vorhies, `forge-ci/ci.yml` `docs/policy-rust.md`): the Rust toolchain is pinned to 1.100.1 (`rust-toolchain.toml`, `rust-version` 1.100) with the fleet toolchain declared in `Cargo.toml`; the shipped targets and lint steps are declared for `soldr lint`; the canonical dev/test dependency profile and the fleet `tokio_unstable` build flag are set; clippy's function-complexity limits are enabled, and the nine existing functions above the ceiling carry `#[expect]` with a reason.
+
 ## 0.2.1 — 2026-12-27
 
 ### Changed

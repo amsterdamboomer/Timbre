@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 description = "Python ASR/diarization sidecar lifecycle + versioned JSON protocol (M4)"
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow.workspace = true
 dirs = "6"

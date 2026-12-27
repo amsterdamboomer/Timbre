@@ -1,0 +1,7 @@
+[toolchain]
+# Concrete MSRV floor (RUST-035): rustup, editors and tools that do not go through
+# soldr use exactly this toolchain. soldr itself floats on the fleet channel
+# declared in Cargo.toml ([workspace.metadata.soldr.toolchain]). Bump both together.
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

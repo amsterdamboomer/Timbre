@@ -260,6 +260,10 @@ fn burn_with_ass(
 
 /// Strip-overlay fallback: single pass when the cue count fits, otherwise
 /// chunked passes over consecutive time windows + `-c copy` concat.
+#[expect(
+    clippy::too_many_lines,
+    reason = "builds the ffmpeg strip filter graph in one pass over the cue list"
+)]
 fn burn_with_strips(
     spec: &BurnSpec,
     total: f64,
@@ -714,6 +718,10 @@ mod tests {
     /// visible text — the exact bug that used to pass silently. Skipped
     /// when no libass ffmpeg exists on the machine.
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one end-to-end test arranges, renders and asserts a real ffmpeg run"
+    )]
     fn burns_ass_subtitles_into_a_real_video_and_changes_pixels() {
         let Some(_program) = locate::ffmpeg_with_ass() else {
             eprintln!("skipping: no libass ffmpeg on this machine");
@@ -832,6 +840,10 @@ mod tests {
     /// beyond_limits failure mode (ffmpeg dies at ~1000 inputs), proven
     /// fixed — text must appear in BOTH the first and the last chunk.
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one end-to-end test arranges, renders and asserts the chunked burn path"
+    )]
     fn chunks_strips_when_there_are_too_many_for_one_pass() {
         if locate::which("ffmpeg").is_none() {
             eprintln!("skipping: ffmpeg not installed");

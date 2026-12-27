@@ -1,0 +1,4 @@
+# Forge CI policy RUST-042: the one fleet-wide global cfg. It keeps this
+# repository's compiled crates in the same cache family as the other fleet repos.
+[build]
+rustflags = ["--cfg", "tokio_unstable"]

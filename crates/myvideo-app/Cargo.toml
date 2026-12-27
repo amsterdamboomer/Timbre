@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 description = "Timbre — video player with speaker-labeled subtitles (UI shell)"
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "myvideo"
 path = "src/main.rs"

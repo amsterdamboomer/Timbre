@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 description = "Playback engine: ffmpeg subprocess decode, cpal audio, master clock, seek/speed"
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow.workspace = true
 cpal.workspace = true

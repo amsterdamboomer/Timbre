@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 description = "SRT/WebVTT/ASS parsing + serialization, speaker model, colors, offset (M2)"
 
+[lints]
+workspace = true
+
 [dependencies]
 anyhow.workspace = true
 serde.workspace = true

@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 description = "ffmpeg/ffprobe wrappers ported from the QDN publishing pipeline"
 
+[lints]
+workspace = true
+
 [dependencies]
 ab_glyph = "0.2"
 anyhow.workspace = true

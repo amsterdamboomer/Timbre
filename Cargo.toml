@@ -11,7 +11,7 @@ members = [
 [workspace.package]
 version = "0.2.1"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.100"
 license = "MIT"
 
 [workspace.dependencies]
@@ -35,3 +35,55 @@ media-tools = { path = "crates/media-tools" }
 [profile.release]
 opt-level = 3
 lto = "thin"
+
+# Forge CI repository policy (forge-ci/ci.yml, docs/policy-rust.md):
+#  - RUST-034: shipped targets and lint steps declared once; `soldr lint` reads them.
+#  - RUST-035: fleet floating toolchain here; rust-toolchain.toml holds the concrete
+#    MSRV floor so rustup, bare tooling and editors always work.
+#  - RUST-041: the canonical dev/test dependency profile.
+#  - RUST-018 / RUST-019: bounded function complexity and async guards.
+[workspace.metadata.soldr]
+targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]
+
+[workspace.metadata.soldr.toolchain]
+channel = "floating"
+
+[workspace.metadata.soldr.lint]
+steps = ["fmt", "clippy"]
+
+[workspace.lints.clippy]
+cognitive_complexity = "warn"
+too_many_lines = "warn"
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+await_holding_invalid_type = "deny"
+
+[profile.dev]
+opt-level = 0
+debug = "line-tables-only"
+debug-assertions = true
+overflow-checks = true
+
+[profile.dev.build-override]
+opt-level = 3
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 0
+debug = false
+codegen-units = 256
+
+[profile.dev.package.blake3]
+opt-level = 3
+
+[profile.dev.package.constant_time_eq]
+opt-level = 3
+
+[profile.dev.package.arrayvec]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.cpufeatures]
+opt-level = 3

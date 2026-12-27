@@ -110,6 +110,11 @@ fn has_ext(p: &std::path::Path, exts: &[&str]) -> bool {
 
 // ── Bottom control bar ────────────────────────────────────────────────────
 
+#[expect(
+    clippy::too_many_lines,
+    clippy::cognitive_complexity,
+    reason = "one egui builder lays out the transport bar; its branches mirror the playback states"
+)]
 fn controls(app: &mut MyVideoApp, ui: &mut egui::Ui, ctx: &egui::Context) {
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
@@ -531,6 +536,10 @@ fn legend(app: &mut MyVideoApp, ui: &mut egui::Ui, video_rect: egui::Rect) {
 
 // ── Cue editor panel (FR-4/FR-5, AC-5) ────────────────────────────────────
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one egui builder lays out the whole cue-editor panel"
+)]
 fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
     ui.heading("Cues");
     ui.separator();
@@ -933,6 +942,10 @@ fn path_label(p: &Option<std::path::PathBuf>) -> String {
         .unwrap_or_else(|| "none".into())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one egui pass lays out every panel of the window in reading order"
+)]
 fn render_window(app: &mut MyVideoApp, ctx: &egui::Context) {
     use media_tools::render::{BackingStyle, FitMode};
     let mut open = app.show_render_dialog;

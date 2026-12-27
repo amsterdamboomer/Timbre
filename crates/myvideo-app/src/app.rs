@@ -646,6 +646,10 @@ impl MyVideoApp {
     }
 
     /// Drain generation-worker events (call once per UI frame).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one polling pass drains every worker event in a single match"
+    )]
     pub fn pump_generation(&mut self) {
         for ev in self.gen.poll() {
             match ev {

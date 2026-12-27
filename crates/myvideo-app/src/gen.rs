@@ -207,6 +207,10 @@ fn worker_loop(launcher: SidecarLauncher, cmd_rx: Receiver<GenCmd>, ev_tx: Sende
 }
 
 #[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the generation stages run in a fixed order and share one failure path"
+)]
 fn run_one(
     launcher: &SidecarLauncher,
     item: &QueueItem,
