@@ -348,17 +348,18 @@ beperkt tot de Rust-workspace (niet de volledige OBS-app met Qt/CMake).
   `~/OBS-RUST` (volle kloon) én `~/Projecten/Timbre/OBS-Stusio-RUST` (shallow) — alle drie
   fast-forward naar `ede2ee0` (27 dec 21:09), geen lokale commits. De 248-kloon `~/OBS-RUST`
   heeft een afwijkende submodule-pointer `plugins/obs-browser` (ongewijzigd gelaten).
-- **Alleen op aanwijzing van Patrick — geen automatische controle**: de dagelijkse Hermes-cron
-  die eerder vandaag was aangemaakt (`62cae209496b`, 09:20) is op zijn instructie ("ik geef aan wanneer
-  je checked — niet hier en niet op de mac 248") weer **verwijderd**; niets controleert of wijzigt
-  automatisch, op deze Mac noch op de 248 (geen launchd-taken, niets geplaatst op de 248).
-  Checken/bijwerken gebeurt alleen als hij het aangeeft, met dezelfde stappen: (1) de drie checkouts
-  `git fetch origin && git rebase --autostash origin/master`, (2) nieuwste stabiele release via
-  `gh release list -R obs-rust/obs-studio`, (3) app-installatie op beide Macs met
-  `WITH_248=1 bash ~/.hermes/scripts/obs-rust-install.sh <tag>` — controleert SHA256 tegen
-  `SHA256SUMS`, handtekening/notarisatie en bundel-versie, weigert bij een draaiende OBS en bewaart
-  de vorige app. `~/.hermes/scripts/obs-rust-follow.sh` is een handmatige éénmalige check (stil als er
-  niets is); het wordt nergens gepland.
+- **Alleen op aanwijzing van Patrick — geen automatische controle, geen hulpscripts**: de dagelijkse
+  Hermes-cron die eerder vandaag was aangemaakt (`62cae209496b`, 09:20) is op zijn instructie ("ik geef
+  aan wanneer je checked — niet hier en niet op de mac 248") verwijderd, en de daarbij gemaakte
+  hulpscripts (check + installatie op deze Mac, bouw-/rooktestscripts op evo-x2) op "ook geen
+  hulpscripts — jou interpretaties geven rommel" eveneens. Niets controleert of wijzigt automatisch op
+  een van zijn machines. Checken/bijwerken alleen als hij het aangeeft, met gewone commando's:
+  (1) per checkout `git fetch origin && git rebase --autostash origin/master` (deze Mac
+  `Timbre/OBS-Stusio-RUST`; 248: `~/OBS-RUST` en `~/Projecten/Timbre/OBS-Stusio-RUST`), (2) nieuwste
+  stabiele release via `gh release list -R obs-rust/obs-studio`, (3) bij een nieuwe release: DMG uit
+  de release halen, SHA256 tegen `SHA256SUMS` controleren, `codesign --verify --deep --strict` +
+  `spctl --assess`, oude app bewaren in `OBS-Stusio-RUST/.install/` en de nieuwe in `/Applications`
+  zetten.
 
 
 
