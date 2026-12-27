@@ -335,5 +335,27 @@ beperkt tot de Rust-workspace (niet de volledige OBS-app met Qt/CMake).
 - **Niet gedaan**: `./lint`, `./unittest` (Tier 2 vraagt Docker; niet geïnstalleerd),
   volledige OBS-app-build. Soldr's Forge-CI-koppeling staat uit: alles bouwt lokaal.
 
+## 13. 2026-12-27 — "volg de GitHub-versie van Zach Vorhies" (Patrick): apps + checkouts + dagelijkse controle
+
+- **Apps**: nieuwste stabiele release = `obs-studio-rust-v1.1.2` (25 dec; bèta 1.1.3 van 27 dec
+  bewust overgeslagen). Deze Mac stond nog op 1.0.0 (4 nov) → **1.1.2 geïnstalleerd** uit
+  `OBS-Studio-Rust-1.1.2-macos-arm64.dmg`: SHA256 gelijk aan `SHA256SUMS` (`c5e0de1b…590a`),
+  `codesign --verify --deep --strict` OK, `spctl` accepted (Notarized Developer ID:
+  Zachary Vorhies, NCFFSNX26D), bundle-versie 1.1.2, rooktest gestart/gestopt. De oude
+  1.0.0-app en beide DMG's staan in `OBS-Stusio-RUST/.install/` (terugdraaien = app terug
+  kopiëren). De **Mac 248 stond al op 1.1.2** (25 dec) — niets geïnstalleerd.
+- **Checkouts (bron) volgen `origin/master`**: deze Mac `Timbre/OBS-Stusio-RUST` en op de 248
+  `~/OBS-RUST` (volle kloon) én `~/Projecten/Timbre/OBS-Stusio-RUST` (shallow) — alle drie
+  fast-forward naar `ede2ee0` (27 dec 21:09), geen lokale commits. De 248-kloon `~/OBS-RUST`
+  heeft een afwijkende submodule-pointer `plugins/obs-browser` (ongewijzigd gelaten).
+- **Dagelijkse controle (Hermes-cron `62cae209496b`, 09:20 CET)**: `~/.hermes/scripts/obs-rust-follow.sh`
+  haalt de drie checkouts bij (fast-forward) en vergelijkt de nieuwste *stabiele* release met de
+  geïnstalleerde app op beide Macs; het meldt iets alleen bij een nieuwere release (één keer,
+  tot die geïnstalleerd is) of een fout; anders is het stil. Installeren blijft een bewuste stap:
+  `WITH_248=1 bash ~/.hermes/scripts/obs-rust-install.sh <tag>` — controleert SHA256 tegen
+  `SHA256SUMS`, handtekening/notarisatie en bundel-versie, weigert bij een draaiende OBS en bewaart
+  de vorige app. Beide scripts zijn getoetst (no-op, gesimuleerde nieuwe release, onbereikbare 248).
+  Staat: `~/.hermes/state/obs-rust-follow.state`.
+
 
 
