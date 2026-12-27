@@ -11,6 +11,9 @@ rename the speakers, and export to SRT/WebVTT/ASS.
 Everything runs locally. The only network traffic is the one-time model
 download you trigger yourself by running a transcription.
 
+Prebuilt builds are on the [releases page](https://github.com/amsterdamboomer/Timbre/releases);
+what changed in each version is listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Platform support
 
 | Platform | Status |
