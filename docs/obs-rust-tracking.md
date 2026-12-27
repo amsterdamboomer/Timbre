@@ -348,14 +348,17 @@ beperkt tot de Rust-workspace (niet de volledige OBS-app met Qt/CMake).
   `~/OBS-RUST` (volle kloon) én `~/Projecten/Timbre/OBS-Stusio-RUST` (shallow) — alle drie
   fast-forward naar `ede2ee0` (27 dec 21:09), geen lokale commits. De 248-kloon `~/OBS-RUST`
   heeft een afwijkende submodule-pointer `plugins/obs-browser` (ongewijzigd gelaten).
-- **Dagelijkse controle (Hermes-cron `62cae209496b`, 09:20 CET)**: `~/.hermes/scripts/obs-rust-follow.sh`
-  haalt de drie checkouts bij (fast-forward) en vergelijkt de nieuwste *stabiele* release met de
-  geïnstalleerde app op beide Macs; het meldt iets alleen bij een nieuwere release (één keer,
-  tot die geïnstalleerd is) of een fout; anders is het stil. Installeren blijft een bewuste stap:
+- **Alleen op aanwijzing van Patrick — geen automatische controle**: de dagelijkse Hermes-cron
+  die eerder vandaag was aangemaakt (`62cae209496b`, 09:20) is op zijn instructie ("ik geef aan wanneer
+  je checked — niet hier en niet op de mac 248") weer **verwijderd**; niets controleert of wijzigt
+  automatisch, op deze Mac noch op de 248 (geen launchd-taken, niets geplaatst op de 248).
+  Checken/bijwerken gebeurt alleen als hij het aangeeft, met dezelfde stappen: (1) de drie checkouts
+  `git fetch origin && git rebase --autostash origin/master`, (2) nieuwste stabiele release via
+  `gh release list -R obs-rust/obs-studio`, (3) app-installatie op beide Macs met
   `WITH_248=1 bash ~/.hermes/scripts/obs-rust-install.sh <tag>` — controleert SHA256 tegen
   `SHA256SUMS`, handtekening/notarisatie en bundel-versie, weigert bij een draaiende OBS en bewaart
-  de vorige app. Beide scripts zijn getoetst (no-op, gesimuleerde nieuwe release, onbereikbare 248).
-  Staat: `~/.hermes/state/obs-rust-follow.state`.
+  de vorige app. `~/.hermes/scripts/obs-rust-follow.sh` is een handmatige éénmalige check (stil als er
+  niets is); het wordt nergens gepland.
 
 
 
