@@ -207,6 +207,11 @@ fn worker_loop(launcher: SidecarLauncher, cmd_rx: Receiver<GenCmd>, ev_tx: Sende
 }
 
 #[allow(clippy::too_many_arguments)]
+// Linux clippy scores this function 31/25 cognitive complexity; macOS scores
+// it ≤25 for the same source (platform MIR divergence, verified 27 dec 2026
+// on nightly-2026-11-13 both ways). #[expect] would fire "unfulfilled" on
+// macOS, so this stays an allow. Follow-up: split the event pump into helpers.
+#[allow(clippy::cognitive_complexity)]
 #[expect(
     clippy::too_many_lines,
     reason = "the generation stages run in a fixed order and share one failure path"

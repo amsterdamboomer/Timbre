@@ -1,7 +1,9 @@
 [toolchain]
-# Concrete MSRV floor (RUST-035): rustup, editors and tools that do not go through
-# soldr use exactly this toolchain. soldr itself floats on the fleet channel
-# declared in Cargo.toml ([workspace.metadata.soldr.toolchain]). Bump both together.
-channel = "1.100.1"
+# Zach Vorhies (forge-ci), 27 dec 2026: "There are two types of compilers in
+# rust, the nightly and stable — you want to run the nightly always without
+# exception." The fleet nightly is nightly-2026-11-13 (obs-rust's pin, the
+# Dylint driver toolchain); every toolchain-consuming path in this repo uses
+# it. The MSRV floor stays declared as `rust-version` in Cargo.toml (RUST-035).
+channel = "nightly-2026-11-13"
 profile = "minimal"
 components = ["rustfmt", "clippy"]

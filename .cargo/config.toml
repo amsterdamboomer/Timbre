@@ -2,3 +2,14 @@
 # repository's compiled crates in the same cache family as the other fleet repos.
 [build]
 rustflags = ["--cfg", "tokio_unstable"]
+
+# Linux: soldr's ci-test stages build against their own vendored GNU sysroot
+# (gcc-13.3.0 / glibc-2.17) and point PKG_CONFIG_LIBDIR at it; that sysroot
+# ships no alsa (or other system) .pc files, so alsa-sys' probe fails
+# ("Package alsa was not found") even though libasound2-dev is installed.
+# Force the system pkg-config dirs for build scripts; soldr's syslib packages
+# stay reachable via PKG_CONFIG_PATH. Harmless on macOS (nothing in this graph
+# uses pkg-config there). Tracked upstream: the vendored sysroot should ship
+# alsa, and SOLDR_GNU_LINUX_SYSROOT=/ is not honored by the ci-test stage env.
+[env]
+PKG_CONFIG_LIBDIR = { value = "/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig", force = true }

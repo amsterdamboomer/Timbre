@@ -45,7 +45,12 @@ lto = "thin"
 targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]
 
 [workspace.metadata.soldr.toolchain]
-channel = "floating"
+# Zach Vorhies (forge-ci), 27 dec 2026: "There are two types of compilers in
+# rust, the nightly and stable — you want to run the nightly always without
+# exception." The fleet nightly is nightly-2026-11-13 (obs-rust's pin, the
+# Dylint driver toolchain). rust-toolchain.toml keeps the stable 1.100.1 MSRV
+# floor for non-soldr tooling (RUST-035).
+channel = "nightly-2026-11-13"
 
 [workspace.metadata.dylint]
 # RUST-034: this repository ships its own Dylint lint(s). soldr 0.9.69's ci-test
