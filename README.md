@@ -62,7 +62,8 @@ uv tool install 'soldr==0.9.69'   # build front end: every Rust command below ru
 
 Linux (Ubuntu/Debian/Arch): see **[docs/INSTALL-LINUX.md](docs/INSTALL-LINUX.md)**
 for the per-distro package list, rustup setup, and the AppImage
-(`scripts/make_appimage.sh`).
+(`scripts/make_appimage.sh`). Prebuilt AppImages on the releases page are built on
+Ubuntu 26.04 and need glibc 2.43 or newer; on an older distribution, build from source.
 
 ## Build & run
 

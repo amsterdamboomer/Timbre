@@ -12,6 +12,7 @@ Notable changes to Timbre, newest first. Dates are the day a version was built o
 ### Added
 
 - First macOS release on GitHub: `Timbre-0.2.1-arm64.dmg` for Apple Silicon (unsigned; see the release notes for install steps and requirements).
+- Linux x86_64 AppImage, `Timbre-0.2.1-x86_64.AppImage`, built and started on Ubuntu 26.04.1. It requires glibc 2.43 or newer, so it does not run on Ubuntu 24.04, Ubuntu 22.04 or Debian 12.
 
 ## 0.2.0 — 2026-12-26
 
