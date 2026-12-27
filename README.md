@@ -26,7 +26,7 @@ what changed in each version is listed in [CHANGELOG.md](CHANGELOG.md).
 Check your machine before building:
 
 ```bash
-./scripts/doctor.sh            # verifies cargo/rustc, ffmpeg/ffprobe, uv — with install hints
+./scripts/doctor.sh            # verifies soldr, cargo/rustc, ffmpeg/ffprobe, uv — with install hints
 ```
 
 ## Features
