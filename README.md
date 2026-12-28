@@ -198,3 +198,12 @@ Thanks to tips from Zach Vorhies ([@zackees](https://github.com/zackees)), this 
 an improved version! His advice — compile Rust with
 [soldr](https://github.com/forge-ci/soldr) instead of plain cargo — is how Timbre
 has been built since 0.2.1.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+© 2026 Patrick Bömer (Brainfusion). Attribution: amsterdamboomer on
+[GitHub](https://github.com/amsterdamboomer) / [brainfusion.nl](https://brainfusion.nl).
+If you modify Timbre, keep the LICENSE/NOTICE intact and mark your changes
+(Apache-2.0 §4b).
