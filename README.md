@@ -207,3 +207,8 @@ Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 [GitHub](https://github.com/amsterdamboomer) / [brainfusion.nl](https://brainfusion.nl).
 If you modify Timbre, keep the LICENSE/NOTICE intact and mark your changes
 (Apache-2.0 §4b).
+
+Name & branding: the Apache-2.0 license grants no trademark rights
+(§6). See [TRADEMARK.md](TRADEMARK.md): derivates keep the name **Timbre**,
+credit amsterdamboomer / brainfusion.nl, and — if distributed — publish the
+modified source as a public fork under the same name with a link to upstream.
