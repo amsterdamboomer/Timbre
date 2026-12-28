@@ -13,6 +13,11 @@ documentatie (Nederlands).
 canonieke `LICENSE` (apache.org), nieuw `NOTICE` (© 2026 Patrick Bömer (Brainfusion),
 attributie amsterdamboomer op GitHub / brainfusion.nl) en een `## License`-sectie
 onderaan de README. Commit `ce53bb2` gepusht; GitHub detecteert nu Apache-2.0.
+**Naamclausule** (Patrick akkoord): `TRADEMARK.md` in de root — Apache-2.0 §6 geeft geen
+merkrechten, dus apart: attributie (amsterdamboomer/brainfusion.nl + link upstream),
+afgeleiden houden de naam **Timbre** (geen rebranding; qualifier mag), en bij distributie
+moeten wijzigingen gemarkeerd + als publieke fork onder dezelfde naam gepubliceerd worden
+(privégebruik uitgezonderd). Verwezen vanuit README `## License` en `NOTICE`. Commit `1382180`.
 
 **2026-12-27 (sessie 11, Mac) — repo Dylint lint finished and green under `soldr test`; dependency-security bumps; manifest hygiene.**
 
