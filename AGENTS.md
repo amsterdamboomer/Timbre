@@ -18,6 +18,10 @@ merkrechten, dus apart: attributie (amsterdamboomer/brainfusion.nl + link upstre
 afgeleiden houden de naam **Timbre** (geen rebranding; qualifier mag), en bij distributie
 moeten wijzigingen gemarkeerd + als publieke fork onder dezelfde naam gepubliceerd worden
 (privégebruik uitgezonderd). Verwezen vanuit README `## License` en `NOTICE`. Commit `1382180`.
+**Commercieel** (Patrick, 28 dec): Apache-2.0 blijft ongewijzigd — een commercial-use-
+beperking kan niet (Apache §2 geeft onherroepelijk royaltyvrij gebruik, ook commercieel).
+Keuze: `COMMERCIAL.md` = **vrijwillig verzoek** (geen licentievoorwaarde) om bij commercieel
+gebruik contact op te nemen/zaken te doen; README verwijst ernaar.
 
 **2026-12-27 (sessie 11, Mac) — repo Dylint lint finished and green under `soldr test`; dependency-security bumps; manifest hygiene.**
 

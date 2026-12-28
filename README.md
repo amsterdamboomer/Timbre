@@ -208,6 +208,10 @@ Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 If you modify Timbre, keep the LICENSE/NOTICE intact and mark your changes
 (Apache-2.0 §4b).
 
+Commercial use is allowed by Apache-2.0. We *ask* (do not require) commercial
+users to get in touch so we can be involved — see
+[COMMERCIAL.md](COMMERCIAL.md); that request is not a license condition.
+
 Name & branding: the Apache-2.0 license grants no trademark rights
 (§6). See [TRADEMARK.md](TRADEMARK.md): derivates keep the name **Timbre**,
 credit amsterdamboomer / brainfusion.nl, and — if distributed — publish the
