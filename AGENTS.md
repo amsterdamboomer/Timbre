@@ -9,6 +9,11 @@ documentatie (Nederlands).
 
 ## Laatste sessie
 
+**2026-12-28 — licentie: Apache-2.0.** `Cargo.toml` `license` MIT→`Apache-2.0`;
+canonieke `LICENSE` (apache.org), nieuw `NOTICE` (© 2026 Patrick Bömer (Brainfusion),
+attributie amsterdamboomer op GitHub / brainfusion.nl) en een `## License`-sectie
+onderaan de README. Commit `ce53bb2` gepusht; GitHub detecteert nu Apache-2.0.
+
 **2026-12-27 (sessie 11, Mac) — repo Dylint lint finished and green under `soldr test`; dependency-security bumps; manifest hygiene.**
 
 - **The repo-shipped Dylint lint is complete**: `dylints/soldr_dylints` (lint `ban_debug_macros` — bans `dbg!`, `todo!`, `unimplemented!` in `crates/<crate>/src/**`, inline unit tests included; `#[path]`-included tests and `tests/` stay out of scope; UI fixtures + scope unit tests). Declared in `[workspace.metadata.dylint]` and added to `[workspace.metadata.soldr.lint] steps` (`fmt`, `clippy`, `dylint`) with `dylint_targets = ["all-targets"]` (soldr#4530 S2). The library path follows the soldr 0.9.69 ci-test convention `dylints/soldr_dylints` (soldr#5466). Crate layout matches the obs-rust convention exactly (`.cargo/config.toml` with `linker=dylint-link`, own `rust-toolchain.toml` = `nightly-2026-11-13` with rustc-dev/llvm-tools/rust-src, own Cargo.lock — all tracked; obs-rust `git ls-files` checked).
