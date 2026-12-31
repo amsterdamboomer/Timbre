@@ -26,7 +26,7 @@ Transport/lifecycle:
 // app's media-tools (QDN flags — MIGRATION §1). All option keys optional
 // unless noted.
 {"type":"job","id":"<opaque id>","audio_path":"/abs/path.wav",
- "model":"large-v3",            // whisper model tag; default large-v3 (whisperx) / small (asr_only)
+ "model":"large-v3",            // whisper model tag; default large-v3 in both modes (env MYVIDEO_MODEL overrides)
  "language":"nl",               // ISO 639-1; omit = auto-detect
  "hf_token":"hf_…",             // Hugging Face token for gated pyannote models
  "diarize":true,                // default true
@@ -75,6 +75,25 @@ The app additionally falls back to generic labels (`Speaker 1…N` via the
 gap heuristic, `crates/subtitle/src/diarize_fallback.rs`) whenever segments
 arrive without speaker ids — the run result always states which mode ran.
 
+## Cue timing (whisperx mode)
+
+After alignment and diarization, cues are rebuilt from the aligned word
+timestamps (`speaker_sync.py`, the default since 0.2.2):
+
+- a cue starts 0.08 s before its first word and ends 0.18 s after its last
+  one, instead of at the coarse recognizer segment bounds;
+- cues longer than 6 s are split at sentence punctuation — never inside a
+  word, and never into a piece shorter than 1.2 s;
+- a label flip of at most 2 words or 0.8 s wedged between two runs of the
+  same other speaker is folded into that speaker;
+- words the aligner could not time stay in the cue text.
+
+Neighbouring cues can therefore overlap by up to 0.26 s; the app removes
+those overlaps when it receives the transcript (`normalize_cues`). Set the
+environment variable `MYVIDEO_SYNC=0` to restore the previous pass
+(`transcribe.split_by_speaker_words`) for a side-by-side comparison. Every job
+logs one `[sync]` summary line to stderr.
+
 ## Performance & privacy notes
 
 - A 1-hour job stays memory-bounded: WhisperX batches internally
@@ -85,4 +104,3 @@ arrive without speaker ids — the run result always states which mode ran.
   `~/.cache/myvideo`. No telemetry, no other network traffic.
 - The HF token is passed per job in `options` (or `HF_TOKEN` env) and never
   logged.
-PROTOCOL test commit

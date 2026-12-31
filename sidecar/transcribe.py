@@ -31,6 +31,7 @@ import traceback
 
 # Filter module lives next to this script (script dir is sys.path[0]).
 import hallucination_filter as hf
+import speaker_sync as ss
 
 PROTOCOL_VERSION = 1
 
@@ -129,6 +130,12 @@ ASR_DECODE_OPTS = {
 # Repair passes per job (a very noisy file must not turn into an endless
 # re-decode loop); afterwards suspects are dropped/kept without repair.
 MAX_REPAIRS = 64
+
+# Eén modelstandaard voor beide modi. De asr_only-terugval gebruikte "small"
+# terwijl de whisperx-route "large-v3" pakte: hetzelfde bestand gaf dan ineens
+# zwakkere tekst (en meer weggelaten getallen/eigennamen). Overschrijfbaar per
+# job (job["model"]) en met MYVIDEO_MODEL.
+DEFAULT_MODEL = os.environ.get("MYVIDEO_MODEL", "large-v3")
 
 
 def _seg_meta(seg) -> dict:
@@ -332,7 +339,7 @@ def run_whisperx(job: dict) -> None:
     opts = job
     device = os.environ.get("MYVIDEO_DEVICE", "cpu")
     compute = os.environ.get("MYVIDEO_COMPUTE", "int8")
-    model_name = opts.get("model") or "large-v3"
+    model_name = opts.get("model") or DEFAULT_MODEL
 
     progress(job_id, "asr", 5, f"loading model {model_name} ({device})")
     model = WhisperModel(model_name, device=device, compute_type=compute)
@@ -468,9 +475,15 @@ def run_whisperx(job: dict) -> None:
                          f"diarization unavailable ({e.__class__.__name__}) — "
                          "ASR-only result; the app will apply its fallback")
 
-    # Word-level speaker runs → their own cues (interjections keep their
-    # colour even when the ASR merged them into one long segment).
-    segments = split_by_speaker_words(segments)
+    # Word-level cue sync (proposal 2026-12-27): cue bounds from alignment
+    # word timestamps, speaker-flap stabilisation, sentence-boundary
+    # chunking. MYVIDEO_SYNC=0 keeps the legacy pass for an A/B reference.
+    if os.environ.get("MYVIDEO_SYNC", "1") not in ("0", "false", "no"):
+        segments, sync_metrics = ss.build_cues(segments)
+        print(f"[sync] {ss.summary(sync_metrics)}", file=sys.stderr)
+    else:
+        # A/B reference: the legacy pass (pre-sync behaviour).
+        segments = split_by_speaker_words(segments)
 
     conf_list = _confidence_list(asr_segs)
     out = []
@@ -507,7 +520,7 @@ def run_asr_only(job: dict) -> None:
 
     job_id = job["id"]
     audio = job["audio_path"]
-    model_name = job.get("model") or "small"
+    model_name = job.get("model") or DEFAULT_MODEL
     device = os.environ.get("MYVIDEO_DEVICE", "cpu")
     compute = os.environ.get("MYVIDEO_COMPUTE", "int8")
 
