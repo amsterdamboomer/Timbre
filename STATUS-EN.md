@@ -1,18 +1,81 @@
-# STATUS — MyVideo (English version; STATUS.md is leading)
+# STATUS — Timbre (English version; STATUS.md is leading)
 
-**State**: 2026-10-26 (session 4) — Phase A (Linux port + install packages)
-and Phase B (video maker: audio + background image + subtitles → mp4)
-complete. 87 tests green, clippy clean, release + unsigned .app + DMG build.
-Linux verification (Ubuntu/Debian/Arch) awaits a real run on Patrick's
-Linux machine via `scripts/make_appimage.sh`.
+**State**: 2026-12-31 — **v0.2.2** (tag `v0.2.2` on GitHub). Since 0.2.1: word-level cue
+timing (`sidecar/speaker_sync.py`, the new default), `normalize_cues` on every freshly
+generated transcript, one speech-recognition model in both sidecar modes, cue editor text
+at 16 px, `make_app_bundle.sh` reads the version before building and falls back to
+`Cargo.toml` when soldr cannot supply it. 112 Rust tests and 45
+Python tests green, on macOS (arm64) and Linux (x86_64, evo-x2); `cargo fmt`, clippy
+`-D warnings` and the repository's own Dylint clean on both. 0.2.2 has no GitHub Release
+with binaries yet (0.2.1 has a dmg and an AppImage); the Linux AppImage of 0.2.2 was
+built and started on the evo-x2 but not published. On the 248 the app was rebuilt from
+the tag and installed (2027-01-01).
+
+**Earlier**: 2026-12-26 (session 9, Mac) — the app is called **Timbre** (v0.2.0 visible
+in the title/Settings/Info.plist), repo + working directory renamed to Timbre. New:
+hallucination filter in the sidecar (decode knobs + classification + repair +
+echo-collapse; the Dialogue-2.0 garble is gone), speaker splitting at word level
+(interjections keep their own colour, verified end-to-end), per-cue speaker dropdown +
+timestamps in the cue editor. 103 Rust tests and 24 Python tests green; clippy clean.
+Linux/AppImage state unchanged.
+
+## Cue hygiene for generated transcripts (2026-12-28)
+
+Reason: comparing two SRTs of the same conversation (`master-kort-vanaf-0503.srt`)
+showed what can go wrong in post-processing outside Timbre: 51 numbers gone
+("Dialogue 2.0" → "Dialogue", 2007/1862/1930/96 % disappeared), 110 cues cut into
+pieces and 625 overlapping cue pairs (up to 0.51 s) — unusable for burn-in.
+
+- **`subtitle::timing`**: new `Hygiene { merge_shorter_than: 0.8 s, merge_max_gap: 0.35 s,
+  overlap_min_gap: 0.04 s }`, `merge_short_cues`, `resolve_overlaps`, `normalize_cues`
+  (sort → merge micro-fragments of the same speaker → trim overlaps until each cue keeps
+  at least 0.2 s of screen time). 7 new unit tests (completed on 31-12 with the edge cases
+  nested cue and overlap between two speakers).
+- **`myvideo-app`**: `normalize_cues` runs on every freshly generated transcript before it
+  is saved (both paths: open media + queue auto-export); logged when something changed.
+- **Regression test in the SRT serializer**: numbers (`Dialogue 2.0`, `2007`, `1862`, `96 %`,
+  `10 000`) survive parse → serialize → parse. Numbers are text, not a cue index.
+- **Sidecar**: one model default (`DEFAULT_MODEL`, env `MYVIDEO_MODEL`, default `large-v3`)
+  for both the whisperx path and the `asr_only` fallback; the latter used to pick `small`.
+- **Gate (31-12)**: 112 Rust tests green (subtitle 44, media-tools 27, app 26, e2e 4,
+  player-core 5, transcribe-bridge 6) on macOS and Linux; clippy `-D warnings` and Dylint
+  clean; sidecar unit tests 45/45 (also with the system Python 3.14 on Linux, without a
+  venv). **Note**: an older soldr rejects this manifest — the 248 has 0.9.53, which does
+  not know `Cargo.toml` line 66 `dylint_targets` ("expected `steps` or `extra`"); with
+  soldr 0.9.70 (M5 Max, evo-x2) `soldr cargo …` does run. On the 248 testing was therefore
+  done with `cargo`.
+
+## Linux gate for 0.2.2 (2026-12-31, evo-x2)
+
+Ubuntu 26.04, x86_64, soldr 0.9.70, the same commits as the tag.
+
+- **Found and fixed before the tag**: clippy on Linux scores `pump_generation`
+  (`crates/myvideo-app/src/app.rs`) at a cognitive complexity of **30/25**; on macOS the
+  same function stays under 25. The trigger was the `normalize_cues` block of 0.2.2. The
+  step now has its own function `tidy_generated_cues` (with a unit test); behaviour
+  unchanged. Without the Linux test this would have shipped with the tag.
+- **Green**: `soldr lint --host-only --check` (fmt, clippy, Dylint for the Linux target),
+  `soldr cargo test --workspace` 112/112, `soldr build --release`,
+  `scripts/make_appimage.sh` → `dist/Timbre-x86_64.AppImage` (10,856,952 B, SHA256
+  `e3cff52cde0ccc33336e1a643642c36f4d420ae704b40a3916d2c6e7d4cfa0d2`, glibc ≥ 2.43).
+- **Smoke test**: started for 12 s on the graphical session (wgpu/Vulkan on the RADV
+  8060S), no errors in the log, stopped afterwards. The ASR sidecar was not tested on
+  Linux (no venv and no models on the evo-x2) — only the Python unit tests.
+- **Red, already present in `main`**: `soldr test` (its own ci-test flow) stops at
+  `cargo-deny-bans`: soldr 0.9.70 rejects duplicate crate versions in the tree (bitflags,
+  getrandom, hashbrown, objc2, …); the same on the Mac. Fix: `deny.toml` or dedupe.
+- The AppImage lives only on the evo-x2 (`~/Timbre/dist/`) and replaced the local 0.2.1
+  copy there (that one remains as an asset of `v0.2.1` on GitHub).
 
 ## Live state
 
 | Component | Status |
 |---|---|
-| `soldr build --release` | ✅ (arm64; Apple-Silicon-only decision recorded) |
-| `soldr cargo test --workspace` | ✅ 87 tests (incl. render E2E + cancel path) |
-| `soldr clippy --workspace --all-targets -- -D warnings` | ✅ clean |
+| `soldr build --release` | ✅ (arm64 macOS + x86_64 Linux, same code) |
+| `soldr cargo test --workspace` | ✅ 112 tests (31-12, macOS and Linux; was 87 in session 4) |
+| `soldr clippy --workspace --all-targets -- -D warnings` | ✅ clean (macOS and Linux) |
+| `soldr lint` (fmt + clippy + Dylint, per target) | ✅ arm64 on the Mac, x86_64 on the evo-x2 (31-12) |
+| `soldr test` (ci-test flow) | ⚠️ red at `cargo-deny-bans` (duplicate crate versions, soldr 0.9.70; already in `main`) |
 | App launch | ✅ runs, logs to the platform data dir (macOS: `~/Library/Application Support/MyVideo/logs/`, Linux: `~/.local/share/MyVideo/logs/`) |
 | Real ASR run + diarization | ✅ session 3: large-v3, 5 real speakers |
 | Dialogs + crash fixes | ✅ session 3: async sheets, transcript saved instantly as `<video>.srt` |
@@ -20,7 +83,7 @@ Linux machine via `scripts/make_appimage.sh`.
 | **Linux port (phase A)** | ✅ code-side done: per-OS hwaccel, OS-specific hints for missing ffmpeg, XDG log path in error text, cross-platform setup.sh; X11+Wayland already linked by eframe |
 | **Sidecar configurable (phase A)** | ✅ Settings → Sidecar folder; worker restarts immediately; `workspace_root()` honors the override (tested) |
 | **macOS packages (phase A)** | ✅ `dist/MyVideo.app` + `dist/MyVideo-0.1.0-arm64.dmg` (unsigned) |
-| **Linux packages (phase A)** | ✅ `scripts/make_appimage.sh` (runs on the Linux machine); verification on Ubuntu/Debian/Arch open |
+| **Linux packages (phase A)** | ✅ `dist/Timbre-x86_64.AppImage` built + started on evo-x2 (Ubuntu 26.04) with the real Timbre icon; Debian/Arch verification open |
 | **Video maker (phase B)** | ✅ 🎬 Video… dialog: audio + image + cues → mp4; backing styles plate/banner/none; 720p/1080p; fit cover/contain; trim; progress + cancel |
 | **Text rasterizer (phase B)** | ✅ `media-tools::textstrip` (ab_glyph + png): cues → transparent PNG strips; E2E-proven against the bare brew ffmpeg 8 (no libass/drawtext needed) |
 | Fixture | ✅ `fixtures/fixture.mp4` + `fixture.srt` (tests skip cleanly without) |
@@ -53,8 +116,22 @@ Linux machine via `scripts/make_appimage.sh`.
 ## Open points
 
 See AGENTS.md "Open punten" (3: Mimosa re-audit; 4: Silicon-only recorded;
-new: Linux verification on a real machine — build the AppImage + smoke
-test; visual acceptance of the video maker by Patrick).
+new: Debian/Arch verification of the AppImage; visual acceptance of the video
+maker by Patrick). From 0.2.2 (31-12):
+
+- **Publishing the Linux AppImage of 0.2.2** as a Release asset — only on Patrick's
+  request; the tag has (as yet) no GitHub Release.
+- **`soldr test` green**: `deny.toml`, or removing the duplicate crate versions.
+- **`speaker_sync`**: short interjections (≤ 2 words or ≤ 0.8 s between two runs of the
+  same other speaker) take that speaker's colour — a genuine short "yes" by a second
+  speaker thereby disappears into the first speaker's block. A deliberate trade-off; the
+  knobs are at the top of `sidecar/speaker_sync.py`.
+- **`normalize_cues`**: doing overlap-before-merge avoids a flash cue on near-nested input;
+  blip label in the legacy split pass (`MYVIDEO_SYNC=0`); `make_dmg.sh` has the same
+  `soldr metadata` pattern as the fixed `make_app_bundle.sh`.
+- **README pin of the soldr version** (0.9.69) to be aligned with what runs (0.9.70 on the
+  Mac and the evo-x2, 0.9.53 on the 248 — the last one rejects the manifest; the bundle
+  script works there now through the `Cargo.toml` fallback, the other soldr commands do not).
 
 ## Rollback
 

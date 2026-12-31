@@ -9,6 +9,71 @@ documentatie (Nederlands).
 
 ## Laatste sessie
 
+**2026-12-31 — 0.2.2: review- en commitronde (ZCode, M5 Max + evo-x2) — `speaker_sync`
+als standaard, `normalize_cues` afgerond, tag `v0.2.2`.**
+- **Bron**: werkmap op de 248 (pi): 10 gewijzigde + 4 nieuwe bestanden, ongecommit.
+  Het handoff-doc `docs/zcode-handoff-2026-12-31.md` en de review
+  `docs/review-0.2.2.md` zijn agent-werkdocumenten en bewust **niet** in git gezet;
+  ze staan lokaal op de 248.
+- **Build gecontroleerd**: de op de 248 geïnstalleerde 0.2.2 is exact de werkmap
+  (md5 van de binary gelijk, gebouwd ná de laatste bronwijziging), met de gepinde
+  compiler (`nightly-2026-11-13`, rustc 1.102.0-nightly). De handmatig afgemaakte
+  bundel was compleet.
+- **Review in een losse kopie op de M5 Max** (GitHub-main + patch): poort groen —
+  `cargo fmt`, clippy `-D warnings`, 112 Rust-tests, 45 Python-tests, release,
+  bundel 0.2.2; `soldr lint --host-only --check` (arm64) groen.
+- **Linux-poort op de evo-x2** (Ubuntu 26.04, dezelfde commits): `soldr lint --host-only
+  --check` (x86_64) groen, 112/112 tests, release + AppImage 0.2.2 gebouwd
+  (`~/Timbre/dist/Timbre-x86_64.AppImage`, 10.856.952 B, SHA256 `e3cff52c…0d2`) en 12 s
+  gestart op de grafische sessie; Python-tests 45/45 met systeem-Python 3.14. De AppImage
+  is **niet** gepubliceerd; de ASR-sidecar is op Linux niet getest (geen venv/modellen).
+  **Gevonden en gefixt vóór de tag**: clippy op Linux scoort `pump_generation` op
+  complexiteit 30/25 (macOS ≤ 25, zelfde bron) door het `normalize_cues`-blok → eigen
+  functie `tidy_generated_cues` + unit-test, gedrag ongewijzigd. `soldr test` blijft rood
+  op `cargo-deny-bans` (dubbele crate-versies onder soldr 0.9.70, op beide machines, al in
+  `main`). Details: STATUS.md "Linux-poort 0.2.2".
+- **Vóór de tag meegenomen**: `cargo fmt` (3 bestanden); `make_app_bundle.sh` leest de
+  versie vóór `dist/` en valt terug op `[workspace.package]` in `Cargo.toml` zodra
+  `soldr metadata` niets levert — geen soldr op PATH, of een soldr die dit manifest
+  afwijst (0.9.53 op de 248; pi moest de bundel daar drie keer met de hand afmaken).
+  Eerder: halve bundel zonder Info.plist. Getest op de Mac (soldr-route, terugvalroute
+  en het foutgeval zonder versie) en op de 248; de `[sync]`-metriek telt head/tail één
+  keer per segment (was tot 12×
+  te hoog); CHANGELOG aangevuld (`speaker_sync`, `DEFAULT_MODEL`) en gecorrigeerd
+  (toolchain-pin, "(or a web player)"); PROTOCOL.md (model-default + cue-timing; losse
+  regel `PROTOCOL test commit` uit 2026-10-25 weg); `normalize_cues`-docstring + 2 tests;
+  README: toolchain-pin is `nightly-2026-11-13` (stond 1.100.1) en de echte reden dat
+  `soldr test` niet de suite is; STATUS-EN.md bijgewerkt (regel 11; stond nog op 26-10).
+  **Correctie op pi's STATUS-tekst**: de soldr op de 248 is 0.9.53 (niet 0.9.69); die
+  wijst `Cargo.toml` regel 66 `dylint_targets` af, vandaar daar `cargo` in plaats van soldr.
+- **Niet meegenomen, opvolgers**: volgorde in `normalize_cues` (overlap vóór merge
+  voorkomt een flits-cue bij bijna-geneste invoer); blip-label in de legacy-split-pass
+  (`MYVIDEO_SYNC=0`); `make_dmg.sh` heeft hetzelfde `soldr metadata`-patroon; `deny.toml`
+  voor `soldr test`; `speaker_sync` vouwt korte tussenvoorbeelden (≤ 2 woorden of ≤ 0,8 s)
+  in de omringende spreker — een echt kort "ja" van een tweede spreker verliest zo zijn
+  kleur; README/INSTALL-LINUX pinnen soldr 0.9.69 terwijl 0.9.70 draait; `cargo` op de
+  248 waarschuwt over vier `profile.dev.package`-specs die niets matchen (blake3,
+  constant_time_eq, cpufeatures, sha2 — al in `main`).
+- **Let op (M5 Max)**: in een gewone shell staat Homebrew-rust (1.97.1) vóór rustup en
+  is te oud sinds `rust-version = 1.100` — gebruik `~/.cargo/bin/cargo` of zet
+  `~/.cargo/bin` vooraan in PATH. Op de 248 speelt dit niet.
+- **248 (1-1-2027)**: werkmap `~/Projecten/Timbre` op de tag, remote-URL naar
+  `amsterdamboomer/Timbre`; pi's ongecommitte wijzigingen staan in de stash
+  `pi-0.2.2-werkmap-voor-zcode-20261231` (vangstnet). Poort daar groen met `cargo`
+  (fmt, clippy, 112 Rust-tests, 45 Python-tests in de sidecar-venv, release). De app is
+  uit de tag herbouwd en geïnstalleerd in `~/Applications/Timbre.app` (binary md5
+  `16c5d06d…`; pi's bundel blijft als `Timbre.app.bak-0.2.2-pi-20261231`); rooktest 9 s.
+- **Schrijfrecht (Patrick, 31-12, in de sessie)**: de Timbre-repo (commit, tag, push)
+  en de werkmap `~/Projecten/Timbre` op de 248 (bijwerken naar main, review-md plaatsen);
+  en — "voor linux test mag je de evo-x2 weer gebruiken" — de checkout `~/Timbre` op de
+  evo-x2: naar 0.2.2 brengen, lint/tests/release/AppImage/rooktest
+  (12 s). Scope = die checkout en `dist/`; niets geïnstalleerd, geen hulpscripts achtergelaten.
+- **Schrijfrecht (Patrick, 1-1-2027, in de sessie: "je hebt schrijfrecht op de 248")**,
+  naar aanleiding van mijn melding dat herbouwen/installeren daar buiten het recht van
+  31-12 viel: de app op de 248 — werkmap naar de tag (stash, remote-URL), review-md,
+  bouwen en installeren van `~/Applications/Timbre.app` met de oude bundel als backup ernaast.
+  Scope = Timbre op de 248; niets geïnstalleerd of geüpgraded (soldr blijft daar 0.9.53).
+
 **2026-12-28 — licentie: Apache-2.0.** `Cargo.toml` `license` MIT→`Apache-2.0`;
 canonieke `LICENSE` (apache.org), nieuw `NOTICE` (© 2026 Patrick Bömer (Brainfusion),
 attributie amsterdamboomer op GitHub / brainfusion.nl) en een `## License`-sectie
@@ -448,6 +513,10 @@ bijgewerkt (ZCode's taak).**
   van tree + historie was schoon vóór de wissel). Alleen ZCode
   commit/pusht (afpraak sessie 5, git-resolutie `8f2dc8a`/`b825307`).
 - Bouwen/runnen: zie `README.md` of skill `myvideo-build-run`.
+- **Versie-afspraak (Patrick, 31-12-2026)**: geen wijziging die het gedrag van de
+  app verandert zonder versiebump in `Cargo.toml` én een regel in `CHANGELOG.md`.
+  Geldt ook voor de sidecar (die bepaalt het transcriptiegedrag) en ook voor ZCode.
+  Vrijgesteld: documentatie, tests en `cargo fmt`.
 - Skills (user-scope): `myvideo-build-run`, `subtitle-format-specs` (M1).
 - Schrijfrecht buiten de werkmap: **uitsluitend** `~/.zcode/skills/`
   `myvideo-build-run/` + `subtitle-format-specs/` (missie-paragraaf 12.3,

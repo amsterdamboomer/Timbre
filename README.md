@@ -73,8 +73,10 @@ soldr run --release
 ```
 
 Every Rust command goes through `soldr` (`soldr build`, `soldr clippy`, `soldr fmt`,
-`soldr run`; see the note on tests below). The Rust toolchain is pinned to 1.100.1 in
-`rust-toolchain.toml`, and `soldr toolchain ensure` installs it when it is missing. The
+`soldr run`; see the note on tests below). The Rust toolchain is pinned to
+`nightly-2026-11-13` in `rust-toolchain.toml` (the minimum supported Rust version, 1.100,
+is declared as `rust-version` in `Cargo.toml`), and `soldr toolchain ensure` installs the
+pinned toolchain when it is missing. The
 repository follows the Forge CI build policy for soldr users: the shipped targets and
 lint steps, the fleet toolchain declaration and the canonical dev profile are declared
 in `Cargo.toml`.
@@ -89,9 +91,10 @@ soldr clippy --workspace --all-targets -- -D warnings
 soldr cargo test --workspace      # the test suite (soldr's own `test` verb is a different flow, see note)
 ```
 
-Note on tests: `soldr test` is soldr's own ci-test flow; it also requires a Dylint
-library declared in the repository, which this project does not ship. The test suite
-itself therefore runs as `soldr cargo test`. `soldr lint` checks every declared target,
+Note on tests: `soldr test` is soldr's own ci-test flow, not the test suite, and it is
+not green on this repository yet (with soldr 0.9.70 it stops at `cargo-deny-bans`, which
+rejects the duplicate crate versions in the dependency tree), so the suite itself runs
+as `soldr cargo test`. `soldr lint` checks every declared target,
 including the Linux one, which soldr can only prepare on a Linux host; on macOS run
 `soldr clippy`.
 
