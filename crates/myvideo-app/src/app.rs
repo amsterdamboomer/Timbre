@@ -693,6 +693,8 @@ impl MyVideoApp {
                 } => {
                     self.gen_progress = None;
                     self.gen_queue.retain(|(id, _)| id != &job);
+                    let mut doc = doc;
+                    tidy_generated_cues(&mut doc);
                     self.gen_note = Some(match language {
                         Some(lang) => format!("Done ({lang}) — {speaker_mode}"),
                         None => format!("Done — {speaker_mode}"),
@@ -1019,6 +1021,17 @@ impl MyVideoApp {
         self.player
             .as_ref()
             .is_some_and(|p| p.state() == PlayState::Eof)
+    }
+}
+
+/// Cue hygiene for a freshly generated transcript, before it is saved or
+/// shown: micro-fragments of one speaker merge and overlaps are trimmed
+/// (`subtitle::normalize_cues`), so a burn-in never shows two cues at
+/// once. Loaded subtitle files are deliberately not touched.
+fn tidy_generated_cues(doc: &mut subtitle::SubtitleDocument) {
+    let (merged, fixed) = subtitle::normalize_cues(&mut doc.cues, &subtitle::Hygiene::default());
+    if merged > 0 || fixed > 0 {
+        tracing::info!("transcript tidied: {merged} fragments merged, {fixed} cue ends trimmed");
     }
 }
 
@@ -1375,5 +1388,30 @@ mod tests {
             "timings stay raw (no offset baked): {written}"
         );
         assert!(!app.sub_dirty, "dirty flag cleared after write-back");
+    }
+
+    #[test]
+    fn tidy_generated_cues_merges_fragments_and_removes_overlaps() {
+        let mut doc = subtitle::SubtitleDocument::new();
+        let mut a = subtitle::Cue::new(10.0, 10.4, "to, for the first time,");
+        a.speaker_id = Some("SPEAKER_00".into());
+        let mut b = subtitle::Cue::new(10.6, 13.0, "introduce that tool to some people");
+        b.speaker_id = Some("SPEAKER_00".into());
+        let mut c = subtitle::Cue::new(12.8, 13.6, "right.");
+        c.speaker_id = Some("SPEAKER_01".into());
+        doc.cues = vec![a, b, c];
+
+        tidy_generated_cues(&mut doc);
+
+        // The two fragments of SPEAKER_00 became one cue that now ends just
+        // before the other speaker's interjection; that one keeps its colour.
+        assert_eq!(doc.cues.len(), 2);
+        assert_eq!(
+            doc.cues[0].text,
+            "to, for the first time, introduce that tool to some people"
+        );
+        assert!((doc.cues[0].end - 12.76).abs() < 1e-9);
+        assert_eq!(doc.cues[1].speaker_id.as_deref(), Some("SPEAKER_01"));
+        assert!((doc.cues[1].start - 12.8).abs() < 1e-9);
     }
 }

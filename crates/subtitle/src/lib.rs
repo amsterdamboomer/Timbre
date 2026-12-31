@@ -19,7 +19,9 @@ pub mod timing;
 pub use diarize_fallback::assign_speakers_by_gaps;
 pub use model::{Cue, Speaker, SubtitleDocument};
 pub use palette::{speaker_color, PALETTE};
-pub use timing::{active_at, apply_offset, sort_cues};
+pub use timing::{
+    active_at, apply_offset, merge_short_cues, normalize_cues, resolve_overlaps, sort_cues, Hygiene,
+};
 
 use anyhow::Result;
 use std::path::Path;

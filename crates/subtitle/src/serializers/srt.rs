@@ -43,6 +43,38 @@ mod tests {
     use crate::model::Cue;
 
     #[test]
+    fn numbers_survive_round_trip() {
+        // Regressie: een nabewerking buiten Timbre om liet eerder alle getallen weg
+        // ("Dialogue 2.0" → "Dialogue", "2007" verdween, "96%" verdween). Getallen zijn
+        // deel van de tekst en mogen nooit als cue-index of als "ruis" worden gezien.
+        let mut doc = SubtitleDocument::new();
+        doc.cues
+            .push(Cue::new(1.0, 2.0, "a tool that we call Dialogue 2.0"));
+        doc.cues.push(Cue::new(
+            3.0,
+            4.0,
+            "And then in 2007, I became aware of this guy",
+        ));
+        doc.cues.push(Cue::new(
+            5.0,
+            6.0,
+            "lived from 1862 to 1930, over 100 years",
+        ));
+        doc.cues.push(Cue::new(
+            7.0,
+            8.0,
+            "Paul has listened to 96% of 10 000 words",
+        ));
+        let srt = serialize(&doc, "{name}: ").unwrap();
+        let back = crate::parsers::srt::parse(&srt).unwrap();
+        let texts: Vec<&str> = back.cues.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(texts[0], "a tool that we call Dialogue 2.0");
+        assert_eq!(texts[1], "And then in 2007, I became aware of this guy");
+        assert_eq!(texts[2], "lived from 1862 to 1930, over 100 years");
+        assert_eq!(texts[3], "Paul has listened to 96% of 10 000 words");
+    }
+
+    #[test]
     fn timestamp_format() {
         assert_eq!(format_timestamp(3723.5), "01:02:03,500");
         assert_eq!(format_timestamp(0.0), "00:00:00,000");
