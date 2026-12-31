@@ -681,6 +681,7 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
                         let resp = ui.add(
                             egui::TextEdit::singleline(&mut text)
                                 .desired_width(300.0)
+                                .font(egui::FontId::proportional(16.0))
                                 .id_salt(("cue_edit", i))
                                 .hint_text("cue text"),
                         );
@@ -721,7 +722,11 @@ fn cue_editor(app: &mut MyVideoApp, ui: &mut egui::Ui) {
                             Some(name),
                             &cue.text,
                         ))
-                        .color(color),
+                        .color(color)
+                        // 16 px: the editor text is the thing users actually
+                        // read and fix — the default body size is too small
+                        // (Patrick, 31-12). Overlay keeps its own slider.
+                        .size(16.0),
                     )
                     .sense(egui::Sense::click()),
                 );
