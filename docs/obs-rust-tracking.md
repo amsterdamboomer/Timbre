@@ -363,3 +363,55 @@ beperkt tot de Rust-workspace (niet de volledige OBS-app met Qt/CMake).
 
 
 
+
+## 14. 2026-12-30 — PR #8185 op echte Mac getest (obs-rust/obs-studio, CoreAudio monitoring)
+
+- **Aanleiding**: audit-brief #7999 noemt allerlei macOS-problemen; enige open PR die
+  macOS-code raakt = **#8185** (`fix(audio-monitoring): snapshot monitoring device IDs and
+  retry stale starts`, Fixes #8045, head `877a7f9dddd`, branch van Garuda2703). Auteur had
+  alleen Windows-verificatie; "Native macOS/CoreAudio runtime" stond expliciet open.
+- **Opzet**: losse worktree `Timbre/OBS-pr8185` (van `pr-8185`, shallow gefetcht t/m
+  merge-base `7cd62f86055`), niet in de hoofd-clone `OBS-Stusio-RUST`. `SOLDR_LINKER=default`
+  nodig voor de link van `obs-graphics-opengl` (zie §12).
+- **Resultaat (macOS 27.3.1, arm64, soldr 0.9.69, nightly-2026-11-13)**:
+  - `soldr cargo test --workspace --locked --no-fail-fast` → **15216 passed, 0 failed, 8 ignored** (exit 0)
+  - `audio_monitoring::` met `--all-features` → **537 passed, 0 failed** (10871 gefilterd;
+    verschil met 541 op Windows = 4 `#![cfg(windows)]` parity-bestanden)
+  - `obs_core::audio_monitoring_device` → **17 passed, 0 failed**
+  - `soldr cargo clippy -p obs-audio-monitoring --all-features --all-targets -- -D warnings` → clean
+  - Daarin: de nieuwe CoreAudio fake-host tests (34) + C-oracle parity (2), met Apple clang
+    op arm64 gecompileerd/gelinkt.
+- **Niet mogelijk op deze Mac**: echte CoreAudio-runtime (volledige `macos-ci` hybrid
+  libobs/OBS build vereist Xcode.app + cmocka + obs-deps; alleen Command Line Tools
+  aanwezig; macos preset is Xcode-generator) en daarmee de Tier 2 cmocka-suite.
+- **PR-commentaar GEPOST** (2026-12-30, na Patrick's "go", account `amsterdamboomer`):
+  https://github.com/obs-rust/obs-studio/pull/8185#issuecomment-8218501397 — tekst in
+  `docs/obs-rust-pr8185-comment-draft.md`.
+- **Opgeruimd/behouden**: worktree `OBS-pr8185` (5,7 GB incl. `target/`) blijft staan voor
+  eventueel vervolg (bijv. Xcode erop); opruimen = `git worktree remove
+  OBS-pr8185 --force` vanuit `OBS-Stusio-RUST`.
+- **Mac 248**: bewust niets op gedaan (Patrick: nog niet).
+
+### 14a. 2026-12-30 — soldr 0.9.69 → 0.9.70 + hertest PR #8185
+
+- **Upgrade**: `uv tool install "soldr==0.9.70"` (was via uv-tool geïnstalleerd, pin
+  `==0.9.69`; wheel uit PyPI). Terugdraaien: `uv tool install "soldr==0.9.69"`. Oude
+  broker (0.9.69) gestopt met `soldr broker stop`; daarna draait 0.9.70. Reden: alle
+  obs-studio-workflows pinnen setup-soldr met soldr **0.9.70** (o.a. PR #7759), onze lokale
+  build liep één versie achter.
+- **Hertest #8185** (`OBS-pr8185`, `SOLDR_LINKER=default`):
+  - run 1: 15214 passed, **1 failed**, 8 ignored → `obs-preflight` test
+    `cli_returns_a_stdout_error_when_the_consumer_closes_early` (preflight.rs:530,
+    `assert!(!output.status.success())`)
+  - **flake**: los 5/5 groen, run 2 van de workspace **15216 passed, 0 failed, 8 ignored**
+    (identiek aan soldr 0.9.69). Oorzaak patroon: test spawnt de CLI, dropt daarna pas
+    stdout; onder parallelle load kan het kind al geschreven hebben vóór de drop → exit 0.
+    Niet aan soldr 0.9.70 gerelateerd; niet gerapporteerd op GitHub.
+  - `audio_monitoring::` --all-features → 537 passed; `obs_core::audio_monitoring_device`
+    → 17 passed; clippy `obs-audio-monitoring` → clean.
+- **Comment geplaatst** (2026-12-30): hertest met soldr 0.9.70 + flake-melding →
+  https://github.com/obs-rust/obs-studio/pull/8185#issuecomment-8218882438
+- **soldr/kernal-api PR's**: huidige open PR's (#5910, #5909, #784, #814) zijn CI/Linux —
+  geen Mac-testwaarde. Mac-relevant om ooit te testen: kernal-api #796 (NormalizedPath
+  macOS case-folding + dylint), kernal-api #786 (webview macOS), soldr #4291 (Darwin
+  ASan-deadlock), #5306 (ld deployment target), #5158 (install_name_tool/otool).

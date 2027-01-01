@@ -108,6 +108,13 @@ als standaard, `normalize_cues` afgerond, tag `v0.2.2`.**
   Scope = Timbre op de 248; niets geïnstalleerd of geüpgraded (soldr bleef daar 0.9.53 —
   tot de upgrade later die dag, zie hierboven).
 
+**2026-12-30 — soldr 0.9.70 getest tegen Timbre (Mac + evo-x2): `soldr cargo test` groen, `soldr test` rood door nieuwe warning-gate + open #5654.**
+- **soldr 0.9.69 → 0.9.70** op Mac (`uv tool install "soldr==0.9.70"`, rollback `==0.9.69`) en op evo-x2 (`~/Timbre` bijgewerkt naar `f1b5885`).
+- **`soldr cargo test --workspace`**: 103/103 groen op beide hosts.
+- **`soldr test` op 0.9.70 faalt meteen in de policy-preflight** (`cargo-deny-bans`): de 26 bestaande `warning[duplicate]`-regels (dubbele crate-versies in Cargo.lock: bitflags, block2, calloop, syn, thiserror, windows-sys, …) worden door de nieuwe stderr-warning-gate `error[duplicate]` → exit 2, en clippy/dylint/nextest draaien niet. Op 0.9.69 waren het warnings → `bans ok` (exit 0) en eindigde de DAG alleen rood op `cargo-audit` (zbus-advies, bekend). **Fix voor Timbre bij overstap**: `deny.toml` met `[bans] multiple-versions = "allow"` (of skip-lijst) — nu nog niet toegevoegd.
+- **evo-x2 met tijdelijke `deny.toml`** (weer verwijderd): clippy ✓, dylint-library/cook/workspace/test ✓, `cargo-audit` meldt 3 vulnerabilities + 1 denied warning maar blokkeert niet (policy #3785/#4134, lockfile ongewijzigd), en **`nextest-compile` faalt nog steeds** op `__libc_csu_init/fini` via conda `gcc-13.3.0-glibc-2.17` → **soldr issue #5654 is op 0.9.70 niet gefixt** (comment met bewijs geplaatst: https://github.com/forge-ci/soldr/issues/5654#issuecomment-8219027887).
+- **Conclusie**: Timbre blijft op **soldr 0.9.69** (README/INSTALL pinnen die) tot (a) Timbre een `deny.toml` heeft voor de duplicate-warnings en (b) #5654 gefixt is.
+
 **2026-12-28 — licentie: Apache-2.0.** `Cargo.toml` `license` MIT→`Apache-2.0`;
 canonieke `LICENSE` (apache.org), nieuw `NOTICE` (© 2026 Patrick Bömer (Brainfusion),
 attributie amsterdamboomer op GitHub / brainfusion.nl) en een `## License`-sectie
@@ -586,3 +593,4 @@ bijgewerkt (ZCode's taak).**
   (timbre opnieuw geregistreerd). Backups: `published.json.bak-presync-20261112`,
   `site-config.json.bak-pre-sync-20261112` in `~/.cache/telegram-export/`.
 - Herinnering: elke volgende sync gaat pas live na expliciet "go" (regel 4 okt).
+
