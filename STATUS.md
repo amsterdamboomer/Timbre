@@ -70,6 +70,23 @@ Ubuntu 26.04, x86_64, soldr 0.9.70, dezelfde commits als de tag.
   `v0.2.2` gezet; de lokale kopie in `~/Timbre/dist/` op de evo-x2 overschreef de 0.2.1-build
   (die blijft als asset bij `v0.2.1` op GitHub).
 
+## Opnamekant: OBS-Studio-Rust (2026-01-01)
+
+Op beide Macs (M5 Max, 248) staat de dagbèta **`OBS-Studio-Rust-Beta.app`** (`1.1.3-beta.20261231`,
+commit `e3659d679`, notarized) **naast** stable 1.1.2; stable is niet vervangen en de bron-checkouts
+blijven op `ede2ee0` (27 dec). Getest via obs-websocket met scherm + systeemgeluid + microfoon:
+mkv, korte opname en hybrid_mov zijn foutloos, het systeemgeluid-pad is identiek aan 1.1.2
+(20/20 s op −57,2 dB), Timbre-extractie OK. **Geen regressie gevonden**; oordeel: rijp om naast
+stable te blijven staan, nog niet om stable te vervangen (pre-release, macOS-CI sinds #8395 alleen
+nog nightly/release). Config is na de test teruggezet uit de back-up. Details: `docs/obs-rust-tracking.md`
+§15 (+ `-EN.md`); feedback is geplaatst als comment op #8326
+(https://github.com/obs-rust/obs-studio/issues/8326#issuecomment-8280341935, tekst in
+`docs/obs-rust-beta-20261231-feedback-draft.md`).
+
+Aandachtspunten uit de test: `SetRecordDirectory` schrijft blijvend naar het profiel (ook 1.1.2) —
+na geautomatiseerde opnames het pad herstellen; op de 248 zit een start-burst van −17 dB in
+`sck_audio_capture` (ook 1.1.2, oorzaak onbekend).
+
 ## Live-staat
 
 | Onderdeel | Status |

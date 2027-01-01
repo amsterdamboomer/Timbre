@@ -9,6 +9,64 @@ documentatie (Nederlands).
 
 ## Laatste sessie
 
+**Schrijfrecht buiten deze projectmap — verleend door Patrick in de ZCode-sessie van 2026-01-01** (de werkruimte
+stond op een andere, privé-projectmap; Patricks keuze "1a, 2a, 3a"). Scope, niet meer dan dit:
+- `/Applications/OBS-Studio-Rust-Beta.app` — de bèta `1.1.3-beta.20261231` als **nieuwe app naast** stable 1.1.2
+  (die blijft staan); via SSH (`mbp-m5-248`) hetzelfde op de 248.
+- Een config-back-up in `~/Library/Application Support/` naast de originele map (beide Macs) — bewust **buiten** de
+  projectmap, omdat `plugin_config/obs-websocket/config.json` het websocket-wachtwoord bevat (regel 9).
+- Tijdelijke testbestanden onder `/tmp/`. Geen andere paden: stable-app, `OBS-Stusio-RUST/.install/` en de
+  bron-checkouts blijven onaangeroerd (3a).
+- Terugdraaien: bèta-app verwijderen, back-upmap terugzetten over `obs-studio-rust/`.
+
+**2027-01-01 (middag) — OBS-Studio-Rust-bèta `1.1.3-beta.20261231` getest op M5 Max + 248, naast stable 1.1.2 (ZCode; werkruimte stond op een andere projectmap, schrijfrecht zie hierboven).**
+- Patrick: "obs-rust heeft wijzigingen op github gepost — zowel op de 248 als hier moet obs-rust-studio er mee
+  getest worden, zijn we akkoord met de wijzigingen en kunnen we feedback geven?" Keuzes: 1a/2a/3a. Volledige
+  metingen: `docs/obs-rust-tracking.md` §15 (+ nieuw: `-EN.md`, eerste Engelse variant van de tracking-doc).
+- **Gepost sinds 27 dec**: pre-release `obs-studio-rust-v1.1.3-beta.20261231` (commit `e3659d6796`; derde
+  dagbèta 27/30/31 dec), 288 commits sinds v1.1.2, geen changelog, niet gecertificeerd. Stable bleef 1.1.2.
+  PR #8185: geen reactie op onze comments van 30 dec. Master 33 commits verder (o.a. #8395: macOS/Windows-jobs
+  alleen nog nightly/release; #8326 open over de macOS-CI-kleur).
+- **Bèta geverifieerd**: DMG SHA256 = `SHA256SUMS` (`280b5dad…c180e`), Developer ID NCFFSNX26D, notarized,
+  ticket op de DMG gestapeld, zelfde bundle-id als stable (machtigingen en config gedeeld).
+- **Gedaan op beide Macs**: config-back-up `~/Library/Application Support/obs-studio-rust.bak-20260101-pre-beta`
+  (buiten de projectmap — bevat het websocket-wachtwoord), bèta als `/Applications/OBS-Studio-Rust-Beta.app`
+  **naast** stable; tests via obs-websocket v5 (tijdelijke client via `uv run --with obsws-python`, niets
+  permanent geïnstalleerd; op de 248 via SSH-tunnel zodat het wachtwoord daar bleef); daarna config
+  teruggezet en `diff -rq`-identiek aan de back-up. Bron-checkouts onaangeroerd (3a).
+- **Resultaat**: géén regressie. M5 Max (27.3.1): mkv 30 s / 3 s en hybrid_mov 10 s foutloos, gedecodeerde
+  audio eindigt 50–110 ms vóór het laatste beeld (in 1.1.2 net zo), Timbre-extractie OK, 0 overgeslagen
+  frames, 0 leaks; systeemgeluid-pad
+  (`sck_audio_capture`) 20/20 s op −57,2 dB, identiek aan stable 1.1.2. 248 (27.2.1): kopie van het
+  VideoFlow-profiel `Jitsi` (hybrid_mov, `RecTracks=2` → één audiospoor, want Simple) en `Naamloos` (mkv)
+  goed, toon continu, zelfde beeld als stable daar. Instellingen-dialoog opent zonder crash; de lui
+  opgebouwde pagina's zijn niet visueel gecontroleerd.
+- **Vondsten** (bestaand in 1.1.2, geen bèta-regressie): (1) `SetRecordDirectory` schrijft blijvend
+  `SimpleOutput.FilePath` + `AdvOut.RecFilePath` naar het profiel — na geautomatiseerde opnames altijd het
+  pad herstellen; (2) op de 248 zit in de eerste seconde van elke opname een brede piek van −17 dB
+  (0,2–1,1 s) in `sck_audio_capture`, niet via `Desktop Audio`, oorzaak onbekend, afwezig op de M5 Max —
+  kandidaat voor eigen onderzoek of upstream-issue; (3) op de 248 staat `Desktop Audio` (BlackHole16ch) weer
+  ingedempt; (4) stable 1.1.2 opent een modale "critical alert" bij een onbestaande opnamemap, die ook
+  afsluiten blokkeert. Meterval geleerd: alleen met `Mic/Aux` gedempt en een −57 dBFS-toon is het
+  systeemgeluid-pad zuiver te meten (de microfoon pikt de luidsprekers op).
+- **Oordeel**: akkoord met de richting; de bèta mag naast stable blijven staan om mee te oefenen, stable nog
+  niet vervangen (pre-release, grote ingrepen in het opnamepad in zes dagen, dunne macOS-CI).
+- **Feedback GEPLAATST** (2027-01-01 12:50 NL-tijd, na Patrick's "go", account `amsterdamboomer`):
+  https://github.com/obs-rust/obs-studio/issues/8326#issuecomment-8280341935 — feitelijke verificatie
+  als comment op #8326 (macOS-CI-dekking); tekst in `docs/obs-rust-beta-20261231-feedback-draft.md`
+  (+ `-EN.md`). Terugdraaien: comment op GitHub bewerken/verwijderen, alleen op opdracht. **Geen** issue
+  over de start-burst geopend (alleen aangeboden; wacht op Patrick).
+- **Stand nu**: bèta-app staat op beide Macs (548 MB); stable 1.1.2 onaangeroerd; back-upmap en testlogo's
+  (`obs-studio-rust.post-beta-test-20260101/logs/`) blijven buiten het project staan; tijdelijke testbestanden
+  onder `/tmp/obsrust-beta-20261231/` (M5 Max: DMG + opnamen; 248: opnamen) gaan vanzelf weg. Tijdens de test
+  vroeg macOS eenmalig schermopname-recht voor ZCode (mijn screenshot-poging) — door Patrick te negeren of
+  in te trekken; niets is ermee gedaan. Dezelfde dag werkte een andere ZCode-sessie in deze map
+  (v0.2.2-release). **Gecommit op Patrick's "commit", niet gepusht** (push alleen op zijn vraag):
+  eerst de achtergebleven notities van 30 dec (§14 van de tracking-doc, soldr-notitie, PR-commentconcept)
+  in een eigen commit (`2466c0d`), daarna die van deze sessie. Vóór het committen zijn de naam van de
+  privé-projectmap en een verwijzing naar een geheimhoudingsverplichting uit de nieuwe teksten
+  gehaald, omdat de repo publiek is.
+
 **2027-01-01 — release `v0.2.2` live + soldr 0.9.70 op de 248 (ZCode, M5 Max + evo-x2 + 248).**
 - Patrick: "releases bouwen, soldr upgraden" (na mijn vraag of hij een GitHub Release wilde).
 - **GitHub Release `v0.2.2`** ("Latest", tag → `a397002`):
@@ -593,4 +651,3 @@ bijgewerkt (ZCode's taak).**
   (timbre opnieuw geregistreerd). Backups: `published.json.bak-presync-20261112`,
   `site-config.json.bak-pre-sync-20261112` in `~/.cache/telegram-export/`.
 - Herinnering: elke volgende sync gaat pas live na expliciet "go" (regel 4 okt).
-

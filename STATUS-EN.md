@@ -71,6 +71,23 @@ Ubuntu 26.04, x86_64, soldr 0.9.70, the same commits as the tag.
   `v0.2.2`; the local copy in `~/Timbre/dist/` on the evo-x2 replaced the 0.2.1 build
   (that one remains as an asset of `v0.2.1` on GitHub).
 
+## Recording side: OBS-Studio-Rust (2027-01-01)
+
+On both Macs (M5 Max, 248) the daily beta **`OBS-Studio-Rust-Beta.app`** (`1.1.3-beta.20261231`,
+commit `e3659d679`, notarized) sits **next to** stable 1.1.2; stable was not replaced and the
+source checkouts stay on `ede2ee0` (27 Dec). Tested over obs-websocket with screen + system audio +
+microphone: mkv, a short recording and hybrid_mov are error-free, the system-audio path is identical
+to 1.1.2 (20/20 s at −57.2 dB), the Timbre extraction works. **No regression found**; verdict: fit to
+stay next to stable, not yet to replace stable (pre-release; macOS CI nightly/release-only since
+#8395). The config was restored from the backup after the test. Details: `docs/obs-rust-tracking.md`
+§15 (EN: `obs-rust-tracking-EN.md`); the feedback is posted as a comment on #8326
+(https://github.com/obs-rust/obs-studio/issues/8326#issuecomment-8280341935, text in
+`docs/obs-rust-beta-20261231-feedback-draft-EN.md`).
+
+Points of attention from the test: `SetRecordDirectory` is written persistently to the profile (also
+in 1.1.2) — restore the path after automated recordings; on the 248 every recording starts with a
+−17 dB burst in `sck_audio_capture` (also in 1.1.2, cause unknown).
+
 ## Live state
 
 | Component | Status |

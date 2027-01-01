@@ -415,3 +415,101 @@ beperkt tot de Rust-workspace (niet de volledige OBS-app met Qt/CMake).
   geen Mac-testwaarde. Mac-relevant om ooit te testen: kernal-api #796 (NormalizedPath
   macOS case-folding + dylint), kernal-api #786 (webview macOS), soldr #4291 (Darwin
   ASan-deadlock), #5306 (ld deployment target), #5158 (install_name_tool/otool).
+
+## 15. 2027-01-01 — bèta `1.1.3-beta.20261231` getest op M5 Max + 248 (naast stable 1.1.2)
+
+- **Aanleiding**: Patrick: "obs-rust heeft wijzigingen op github gepost — zowel op de 248 als hier moet
+  obs-rust-studio er mee getest worden, zijn we akkoord met de wijzigingen en kunnen we feedback geven?"
+  De werkruimte van de sessie stond op een andere projectmap; Patrick verleende schrijfrecht voor
+  dit project (zie AGENTS.md) en koos: **1a** hier verder, **2a** bèta náást stable, **3a** bron-checkouts
+  blijven op `ede2ee0`.
+- **Wat er gepost was**: pre-release `obs-studio-rust-v1.1.3-beta.20261231` (31 dec 18:21 UTC, commit
+  `e3659d6796`), de derde dagbèta (27/30/31 dec); stable bleef v1.1.2. **288 commits sinds v1.1.2**
+  (144 fix, 39 feat/port); master inmiddels 33 commits verder (GPU-encode-poorten #7707, encoder-eigenaar
+  #7706, update-thread-fix #8391 — niet in de bèta). PR #8185: geen reactie op onze comments van 30 dec
+  (head `877a7f9dd`, `CHANGES_REQUESTED`). Release-notities zonder changelog; de bèta is niet
+  gecertificeerd (de in-app updater biedt hem niet aan).
+- **Relevant voor onze opnameketen** (Zoom → Timbre): #8131 (`coreaudio_stop()` stopt de unit nu echt bij
+  apparaatwissel, `legacy_audioqueue` aangesloten, HAL-monitoring-kanalen), #8127 (CoreAudio
+  RT-ring-tijdstempels per chunk), het opnamepad (ffmpeg-mux naar Rust #7969, "eind van opname behouden"
+  #8008, MP4/MOV-boxes #7967/#8058, hybrid MP4 #8128/#8202, audio-timing #8176/#8191/#8194/#8297,
+  resampler bij layout-reset #8205, canvas-kleuren #8291), OpenGL-poort + zes fixes, instellingenpagina's
+  lui opgebouwd (#7797). **CI**: sinds #8395 (1 jan) draaien macOS/Windows-jobs alleen nog in de nightly
+  en bij releases; de macOS-app-build brak twee keer op master (#8263: 28 dec 21:05 → 29 dec ~14:00;
+  #8325: 29 dec → 30 dec 00:23), beide door een GCC/clang-verschil dat geen PR-check ziet (#8326 open).
+- **Artefact**: `OBS-Studio-Rust-1.1.3-beta.20261231-macos-arm64.dmg`, 233.222.162 B, SHA256
+  `280b5dabee5d4dbf1a1381ef8a8b7126b5aea3e69893e408084acfa9021c180e` (gelijk aan `SHA256SUMS`,
+  gecontroleerd op beide Macs). Developer ID Zachary Vorhies (NCFFSNX26D), `codesign --verify --deep --strict` OK,
+  Gatekeeper `accepted — Notarized Developer ID`, ticket gestapeld op de DMG; bundle 1.1.3 / 2026.12.31,
+  zelfde bundle-id als stable (machtigingen en config worden gedeeld); logkop
+  `OBS-Studio-Rust 1.1.3-beta.20261231 (based on OBS 33.0.0-beta6-5267-ge3659d679 (mac))`.
+- **Opzet**: op beide Macs eerst een config-back-up (`~/Library/Application Support/obs-studio-rust.bak-20260101-pre-beta`,
+  buiten de projectmap omdat `obs-websocket/config.json` het wachtwoord bevat), daarna de bèta als
+  `/Applications/OBS-Studio-Rust-Beta.app` **naast** stable. Tests via obs-websocket v5 (poort 4455; client
+  `obsws-python` tijdelijk via `uv run --with`, niets permanent geïnstalleerd; op de 248 door een SSH-tunnel
+  zodat het wachtwoord die machine niet verliet). Meting: zachte 440 Hz-toon (−57 dBFS) via het
+  systeemgeluid, `Mic/Aux` tijdens de meting gedempt zodat alleen `sck_audio_capture` overblijft;
+  opnamemap tijdelijk via `SetRecordDirectory`. Stable 1.1.2 is op beide Macs als A/B-basislijn meegenomen.
+  Na afloop: apps netjes afgesloten en config teruggezet uit de back-up (`diff -rq`: identiek).
+- **Resultaten M5 Max (macOS 27.3.1, profiel `Naamloos`: Simple, mkv, 30 fps)**
+
+  | Opname (bèta) | Wandklok | Bestand | Videoframes | Audio | Decode |
+  |---|---|---|---|---|---|
+  | mkv 30 s | 30,34 s | 30,133 s | 904 | 30,08 s (1412 packets) | foutloos |
+  | mkv 3 s | 3,19 s | 3,133 s | 94 | 3,05 s | foutloos |
+  | hybrid_mov 10 s | 10,16 s | 10,067 s (`ftyp wide mdat moov`) | 302 | 10,00 s | foutloos |
+  | mkv 20 s, alleen systeemgeluid | 20,17 s | 20,100 s | 603 | 19,99 s (939 packets) | foutloos |
+
+  - Systeemgeluid-pad: toon in **20/20 s op −57,2 dB** (unity gain). Stable 1.1.2, zelfde meting: 20,100 s,
+    603/939, **20/20 s op −57,2 dB** — identiek.
+  - Verder: echt beeld (YAVG 203/212/72), 30,0 fps, 0 overgeslagen frames (1962 gerenderd / 609 output),
+    CPU ±6 %, 287 MB; Timbre-extractie (`-vn -ar 16000 -ac 1 -c:a pcm_s16le`) geeft een 30,08 s WAV met
+    de toon erin. Gedecodeerde audio eindigt in elk bestand 50–110 ms (2–3 videoframes) vóór het laatste
+    beeld; stable 1.1.2 geeft voor dezelfde 20 s-opname dezelfde offset (112 ms bij beide) — bestaand
+    gedrag. (Een eerdere versie van deze regel zei "binnen ~20 ms", gebaseerd op pakketten × 1024 samples;
+    dat onderschat de laatste AAC-pakketrest.)
+  - Startup: alle vier macOS-machtigingen `granted` (overgenomen van stable), dezelfde zes `Failed`-regels
+    als de 1.1.2-log van 27 dec (aja/decklink/nl-NL — geen regressie); afsluiten `Number of memory leaks: 0`.
+  - Instellingen-dialoog opent en alle negen categorieën aanklikken crasht niet; of de lui opgebouwde
+    pagina's (Audio/Uitvoer/Geavanceerd/Stream) correct renderen is **niet visueel** gecontroleerd.
+- **Resultaten 248 (macOS 27.2.1)**: scènes "1 Scherm" (actief) / "2 Scherm + camera" / "3 Camera" /
+  "4 Jitsi venster". Kopie van het VideoFlow-profiel `Jitsi` (Simple, hybrid_mov, `RecTracks=2`, testkopie
+  `ZCodeBetaTest`): `.mov` 15,43 s, `ftyp mdat moov`, 463 frames, 721 packets, **één** audiospoor (Simple
+  mengt alles naar spoor 1; `RecTracks` geldt alleen in Advanced), toon continu −63,5 dB (15/15 s). Profiel
+  `Naamloos` (mkv, 1 spoor): 20,30 s, 609 frames, 951 packets, toon continu −59,2 dB (19/19 s). Stable
+  1.1.2 daar: 12,50 s, 375 frames, toon −63,5 dB continu. Startup ook `granted`, 0 leaks. De stable op de
+  248 codeert met **x264** (instelling van dat profiel), niet VideoToolbox.
+- **Vondsten**
+  1. **Geen regressie gevonden.** Opnamen, het systeemgeluid-pad, hybrid_mov en het afsluiten gedragen
+     zich in de bèta hetzelfde als in 1.1.2, op beide Macs.
+  2. **`SetRecordDirectory` schrijft blijvend naar het profiel** (`SimpleOutput.FilePath` én
+     `AdvOut.RecFilePath`), in 1.1.2 én in de bèta; het protocol belooft ook niets anders ("Sets the
+     current directory that the record output writes files to"). Regel voor ons: na elke geautomatiseerde
+     opname het pad herstellen of de config terugzetten — anders neemt stable de volgende keer naar een
+     tijdelijke map op.
+  3. **Start-burst op de 248 (bestaand, ook in 1.1.2)**: in de eerste seconde van elke opname een brede piek
+     van −17 dB bij 0,2–1,1 s in het systeemgeluid. Niet afkomstig van `Desktop Audio` (ook met die bron
+     gedempt aanwezig), dus via `sck_audio_capture`; oorzaak onbekend; op de M5 Max afwezig. Kandidaat voor
+     eigen onderzoek of een upstream-issue (eerst duplicaten zoeken).
+  4. **Meterval**: de eerste toon stond op −41 dBFS en mat −22 dB in de band — dat was de microfoon die de
+     luidsprekers oppikte (systeemvolume 100 %) terwijl Patrick het geluid dempte. Pas met `Mic/Aux` gedempt
+     en een −57 dBFS-toon is het systeemgeluid-pad zuiver te meten.
+  5. Stable 1.1.2 toont een **modale "critical alert"** bij een onbestaande opnamemap ("The configured
+     Recording Path could not be opened…", knop OK); dat dialoog blokkeert ook afsluiten via AppleScript.
+  6. Op de 248 staat "Desktop Audio" (`coreaudio_output_capture` → `BlackHole16ch_UID`) sinds 4 nov weer
+     **ingedempt** (toen werd hij bewust gedempt omdat BlackHole niet gevoed wordt).
+- **Oordeel**: akkoord met de richting van de wijzigingen; de bèta mag naast stable blijven staan om mee te
+  oefenen, maar is nog geen vervanger voor stable (pre-release, grote ingrepen in het opnamepad in zes
+  dagen, dunne macOS-dekking in CI).
+- **Niet gedaan**: visuele controle van de instellingenpagina's, opnames langer dan 30 s, een echte
+  Zoom-sessie, AirPods-apparaatwissel (#8131), bron-checkouts bijwerken (3a).
+- **Feedback GEPLAATST** (2027-01-01 12:50 NL-tijd, na Patrick's "go", account `amsterdamboomer`):
+  https://github.com/obs-rust/obs-studio/issues/8326#issuecomment-8280341935 — feitelijke
+  verificatie van de bèta op twee Macs als comment op #8326 (macOS-CI-dekking); tekst in
+  `docs/obs-rust-beta-20261231-feedback-draft.md` (+ `-EN.md`). Voor het plaatsen is één getal
+  gecorrigeerd: gedecodeerde audio eindigt 50–110 ms vóór het laatste beeld (zie hierboven).
+  De start-burst op de 248 is in de comment alleen aangeboden als mogelijke issue; **geen** issue
+  geopend (wacht op Patrick).
+- **Terugdraaien**: `/Applications/OBS-Studio-Rust-Beta.app` verwijderen (beide Macs). De config is al
+  teruggezet; de back-upmap `obs-studio-rust.bak-20260101-pre-beta` blijft als rollback staan en de
+  testlogo's staan in `obs-studio-rust.post-beta-test-20260101/logs/` (beide Macs, buiten het project).
