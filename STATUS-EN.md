@@ -1,15 +1,16 @@
 # STATUS — Timbre (English version; STATUS.md is leading)
 
-**State**: 2026-12-31 — **v0.2.2** (tag `v0.2.2` on GitHub). Since 0.2.1: word-level cue
+**State**: 2027-01-01 — **v0.2.2** (tag `v0.2.2` on GitHub, with a **GitHub Release**). Since 0.2.1: word-level cue
 timing (`sidecar/speaker_sync.py`, the new default), `normalize_cues` on every freshly
 generated transcript, one speech-recognition model in both sidecar modes, cue editor text
 at 16 px, `make_app_bundle.sh` reads the version before building and falls back to
 `Cargo.toml` when soldr cannot supply it. 112 Rust tests and 45
 Python tests green, on macOS (arm64) and Linux (x86_64, evo-x2); `cargo fmt`, clippy
-`-D warnings` and the repository's own Dylint clean on both. 0.2.2 has no GitHub Release
-with binaries yet (0.2.1 has a dmg and an AppImage); the Linux AppImage of 0.2.2 was
-built and started on the evo-x2 but not published. On the 248 the app was rebuilt from
-the tag and installed (2027-01-01).
+`-D warnings` and the repository's own Dylint clean on both. **Release `v0.2.2`** (2027-01-01,
+"Latest"): `Timbre-0.2.2-arm64.dmg` (8,579,688 B) and `Timbre-0.2.2-x86_64.AppImage`
+(10,856,952 B), both from `a397002`, built with soldr 0.9.70 and the pinned nightly;
+checksums in the release notes. On the 248 the app was rebuilt from the tag and installed
+(2027-01-01); soldr there is 0.9.70 now (was 0.9.53).
 
 **Earlier**: 2026-12-26 (session 9, Mac) — the app is called **Timbre** (v0.2.0 visible
 in the title/Settings/Info.plist), repo + working directory renamed to Timbre. New:
@@ -40,10 +41,10 @@ pieces and 625 overlapping cue pairs (up to 0.51 s) — unusable for burn-in.
 - **Gate (31-12)**: 112 Rust tests green (subtitle 44, media-tools 27, app 26, e2e 4,
   player-core 5, transcribe-bridge 6) on macOS and Linux; clippy `-D warnings` and Dylint
   clean; sidecar unit tests 45/45 (also with the system Python 3.14 on Linux, without a
-  venv). **Note**: an older soldr rejects this manifest — the 248 has 0.9.53, which does
-  not know `Cargo.toml` line 66 `dylint_targets` ("expected `steps` or `extra`"); with
-  soldr 0.9.70 (M5 Max, evo-x2) `soldr cargo …` does run. On the 248 testing was therefore
-  done with `cargo`.
+  venv). **Note**: an older soldr rejects this manifest — until 2027-01-01 the 248 had
+  0.9.53, which does not know `Cargo.toml` line 66 `dylint_targets` ("expected `steps` or
+  `extra`"); testing there was done with `cargo`. Since the upgrade to 0.9.70 the full
+  soldr gate runs on all three machines (M5 Max, 248, evo-x2).
 
 ## Linux gate for 0.2.2 (2026-12-31, evo-x2)
 
@@ -56,16 +57,19 @@ Ubuntu 26.04, x86_64, soldr 0.9.70, the same commits as the tag.
   unchanged. Without the Linux test this would have shipped with the tag.
 - **Green**: `soldr lint --host-only --check` (fmt, clippy, Dylint for the Linux target),
   `soldr cargo test --workspace` 112/112, `soldr build --release`,
-  `scripts/make_appimage.sh` → `dist/Timbre-x86_64.AppImage` (10,856,952 B, SHA256
-  `e3cff52cde0ccc33336e1a643642c36f4d420ae704b40a3916d2c6e7d4cfa0d2`, glibc ≥ 2.43).
+  `scripts/make_appimage.sh` → `dist/Timbre-x86_64.AppImage` (10,856,952 B, glibc ≥ 2.43).
 - **Smoke test**: started for 12 s on the graphical session (wgpu/Vulkan on the RADV
   8060S), no errors in the log, stopped afterwards. The ASR sidecar was not tested on
-  Linux (no venv and no models on the evo-x2) — only the Python unit tests.
+  Linux (no venv and no models on the evo-x2) — only the Python unit tests. When checking:
+  in this AppImage `AppRun` is a symlink to the app binary, so the app process is called
+  `AppRun`.
 - **Red, already present in `main`**: `soldr test` (its own ci-test flow) stops at
   `cargo-deny-bans`: soldr 0.9.70 rejects duplicate crate versions in the tree (bitflags,
   getrandom, hashbrown, objc2, …); the same on the Mac. Fix: `deny.toml` or dedupe.
-- The AppImage lives only on the evo-x2 (`~/Timbre/dist/`) and replaced the local 0.2.1
-  copy there (that one remains as an asset of `v0.2.1` on GitHub).
+- The release AppImage was rebuilt from the tag on 2027-01-01 (SHA256
+  `4242cb0e93404cbe9ad796a0bded9aa2f772e8fd500360d3626ac346fe91ca22`) and attached to
+  `v0.2.2`; the local copy in `~/Timbre/dist/` on the evo-x2 replaced the 0.2.1 build
+  (that one remains as an asset of `v0.2.1` on GitHub).
 
 ## Live state
 
@@ -117,10 +121,8 @@ Ubuntu 26.04, x86_64, soldr 0.9.70, the same commits as the tag.
 
 See AGENTS.md "Open punten" (3: Mimosa re-audit; 4: Silicon-only recorded;
 new: Debian/Arch verification of the AppImage; visual acceptance of the video
-maker by Patrick). From 0.2.2 (31-12):
+maker by Patrick). From 0.2.2 (31-12 / 1-1):
 
-- **Publishing the Linux AppImage of 0.2.2** as a Release asset — only on Patrick's
-  request; the tag has (as yet) no GitHub Release.
 - **`soldr test` green**: `deny.toml`, or removing the duplicate crate versions.
 - **`speaker_sync`**: short interjections (≤ 2 words or ≤ 0.8 s between two runs of the
   same other speaker) take that speaker's colour — a genuine short "yes" by a second
@@ -129,9 +131,9 @@ maker by Patrick). From 0.2.2 (31-12):
 - **`normalize_cues`**: doing overlap-before-merge avoids a flash cue on near-nested input;
   blip label in the legacy split pass (`MYVIDEO_SYNC=0`); `make_dmg.sh` has the same
   `soldr metadata` pattern as the fixed `make_app_bundle.sh`.
-- **README pin of the soldr version** (0.9.69) to be aligned with what runs (0.9.70 on the
-  Mac and the evo-x2, 0.9.53 on the 248 — the last one rejects the manifest; the bundle
-  script works there now through the `Cargo.toml` fallback, the other soldr commands do not).
+- **README/INSTALL-LINUX pin soldr 0.9.69**, while all three machines run 0.9.70.
+  Conclusion of 30-12: only change the pin once there is a `deny.toml` and soldr#5654 is
+  fixed.
 
 ## Rollback
 

@@ -1,15 +1,16 @@
 # STATUS — Timbre
 
-**Stand**: 2026-12-31 — **v0.2.2** (tag `v0.2.2` op GitHub). Sinds 0.2.1: cue-timing
+**Stand**: 2027-01-01 — **v0.2.2** (tag `v0.2.2` op GitHub, met **GitHub Release**). Sinds 0.2.1: cue-timing
 op woordniveau (`sidecar/speaker_sync.py`, de nieuwe standaard), `normalize_cues` op elk
 vers gegenereerd transcript, één herkenningsmodel in beide sidecar-modi, cue-editor-tekst
 16 px, `make_app_bundle.sh` leest de versie vóór het bouwen en valt terug op `Cargo.toml`
 als soldr de versie niet kan leveren. 112 Rust-tests en 45
 Python-tests groen, op macOS (arm64) én Linux (x86_64, evo-x2); `cargo fmt`, clippy
-`-D warnings` en de repo-eigen Dylint schoon op beide. 0.2.2 heeft nog geen GitHub Release
-met binaries (bij 0.2.1 staan een dmg en een AppImage); de Linux-AppImage van 0.2.2 is
-gebouwd en gestart op de evo-x2, maar niet gepubliceerd. Op de 248 is de app uit de tag
-herbouwd en geïnstalleerd (1-1-2027).
+`-D warnings` en de repo-eigen Dylint schoon op beide. **Release `v0.2.2`** (1-1-2027, "Latest"):
+`Timbre-0.2.2-arm64.dmg` (8.579.688 B) en `Timbre-0.2.2-x86_64.AppImage` (10.856.952 B), beide
+vanaf `a397002`, gebouwd met soldr 0.9.70 en de gepinde nightly; checksums in de
+release-notities. Op de 248 is de app uit de tag herbouwd en geïnstalleerd (1-1-2027);
+soldr is daar nu 0.9.70 (was 0.9.53).
 
 **Eerder**: 2026-12-26 (sessie 9, Mac) — app heet **Timbre** (v0.2.0 zichtbaar
 in titel/Settings/Info.plist), repo + werkdir hernoemd naar Timbre. Nieuw:
@@ -40,9 +41,10 @@ en 625 overlappende cue-paren (tot 0,51 s) — onbruikbaar om in te branden.
 - **Gate (31-12)**: 112 Rust-tests groen (subtitle 44, media-tools 27, app 26, e2e 4,
   player-core 5, transcribe-bridge 6) op macOS én Linux; clippy `-D warnings` en Dylint
   schoon; sidecar-unittests 45/45 (ook met de systeem-Python 3.14 op Linux, zonder venv).
-  **Let op**: een oudere soldr weigert dit manifest — op de 248 staat 0.9.53, en die kent
-  `Cargo.toml` regel 66 `dylint_targets` niet ("expected `steps` or `extra`"); met soldr
-  0.9.70 (M5 Max, evo-x2) draait `soldr cargo …` wél. Op de 248 is daarom met `cargo` getest.
+  **Let op**: een oudere soldr weigert dit manifest — tot 1-1-2027 stond op de 248 0.9.53,
+  en die kent `Cargo.toml` regel 66 `dylint_targets` niet ("expected `steps` or `extra`");
+  daar is daar met `cargo` getest. Sinds de upgrade naar 0.9.70 draait de volledige
+  soldr-poort op alle drie de machines (M5 Max, 248, evo-x2).
 
 ## Linux-poort 0.2.2 (2026-12-31, evo-x2)
 
@@ -55,16 +57,18 @@ Ubuntu 26.04, x86_64, soldr 0.9.70, dezelfde commits als de tag.
   Zonder Linux-test was dit met de tag meegegaan.
 - **Groen**: `soldr lint --host-only --check` (fmt, clippy, Dylint voor het Linux-doel),
   `soldr cargo test --workspace` 112/112, `soldr build --release`,
-  `scripts/make_appimage.sh` → `dist/Timbre-x86_64.AppImage` (10.856.952 B, SHA256
-  `e3cff52cde0ccc33336e1a643642c36f4d420ae704b40a3916d2c6e7d4cfa0d2`, glibc ≥ 2.43).
+  `scripts/make_appimage.sh` → `dist/Timbre-x86_64.AppImage` (10.856.952 B, glibc ≥ 2.43).
 - **Rooktest**: 12 s gestart op de grafische sessie (wgpu/Vulkan op de RADV 8060S), geen
   fouten in de log, daarna gestopt. De ASR-sidecar is op Linux niet getest (geen venv en
-  geen modellen op de evo-x2) — alleen de Python-unittests.
+  geen modellen op de evo-x2) — alleen de Python-unittests. Let op bij het checken: in dit
+  AppImage is `AppRun` een symlink naar de app-binary, dus het app-proces heet `AppRun`.
 - **Rood, al aanwezig in `main`**: `soldr test` (de eigen ci-test-flow) stopt bij
   `cargo-deny-bans`: soldr 0.9.70 wijst dubbele crate-versies in de boom af (bitflags,
   getrandom, hashbrown, objc2, …); op de Mac hetzelfde. Oplossing: `deny.toml` of dedupe.
-- De AppImage staat alleen op de evo-x2 (`~/Timbre/dist/`) en overschreef daar de lokale
-  0.2.1-kopie (die blijft als asset bij `v0.2.1` op GitHub).
+- De release-AppImage is op 1-1-2027 vanaf de tag herbouwd (SHA256
+  `4242cb0e93404cbe9ad796a0bded9aa2f772e8fd500360d3626ac346fe91ca22`) en als asset bij
+  `v0.2.2` gezet; de lokale kopie in `~/Timbre/dist/` op de evo-x2 overschreef de 0.2.1-build
+  (die blijft als asset bij `v0.2.1` op GitHub).
 
 ## Live-staat
 
@@ -116,10 +120,8 @@ Ubuntu 26.04, x86_64, soldr 0.9.70, dezelfde commits als de tag.
 
 Zie AGENTS.md "Open punten" (3: Mimosa-heraudit; 4: Silicon-only vastgelegd;
 nieuw: Debian/Arch-verify AppImage; visuele acceptatie video-maker door
-Patrick). Van 0.2.2 (31-12):
+Patrick). Van 0.2.2 (31-12 / 1-1):
 
-- **Linux-AppImage 0.2.2 publiceren** als Release-asset — alleen op Patrick's vraag;
-  de tag heeft (nog) geen GitHub Release.
 - **`soldr test` groen**: `deny.toml` of het wegnemen van dubbele crate-versies.
 - **`speaker_sync`**: korte tussenvoorbeelden (≤ 2 woorden of ≤ 0,8 s tussen twee stukken
   van dezelfde andere spreker) krijgen de kleur van die spreker — een echte kort "ja" van
@@ -128,9 +130,9 @@ Patrick). Van 0.2.2 (31-12):
 - **`normalize_cues`**: volgorde overlap-vóór-merge voorkomt een flits-cue bij
   bijna-geneste invoer; blip-label in de legacy-split-pass (`MYVIDEO_SYNC=0`);
   `make_dmg.sh` heeft hetzelfde `soldr metadata`-patroon als de gefixte `make_app_bundle.sh`.
-- **README-pin van de soldr-versie** (0.9.69) afstemmen met wat draait (0.9.70 op de Mac
-  en de evo-x2, 0.9.53 op de 248 — die laatste wijst het manifest af; het bundel-script
-  werkt daar nu via de terugval op `Cargo.toml`, de overige soldr-commando's niet).
+- **README/INSTALL-LINUX pinnen soldr 0.9.69**, terwijl op alle drie de machines 0.9.70
+  draait. Conclusie van 30-12: de pin pas aanpassen als er een `deny.toml` is en soldr#5654
+  gefixt is.
 
 ## Rollback
 

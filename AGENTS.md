@@ -9,6 +9,38 @@ documentatie (Nederlands).
 
 ## Laatste sessie
 
+**2027-01-01 — release `v0.2.2` live + soldr 0.9.70 op de 248 (ZCode, M5 Max + evo-x2 + 248).**
+- Patrick: "releases bouwen, soldr upgraden" (na mijn vraag of hij een GitHub Release wilde).
+- **GitHub Release `v0.2.2`** ("Latest", tag → `a397002`):
+  https://github.com/amsterdamboomer/Timbre/releases/tag/v0.2.2 — `Timbre-0.2.2-arm64.dmg`
+  8.579.688 B, SHA256 `d17b1fe493233c8f1c2bc0a076f261e3690592e842a1a3ad51f474bf5e72079f`;
+  `Timbre-0.2.2-x86_64.AppImage` 10.856.952 B, SHA256
+  `4242cb0e93404cbe9ad796a0bded9aa2f772e8fd500360d3626ac346fe91ca22`. Beide met soldr 0.9.70 en
+  `nightly-2026-11-13`, elk vanaf de tag op één machine: de dmg op de M5 Max (schone
+  release-build 27 s, 112 tests, `make_app_bundle.sh` + `make_dmg.sh`; bundel in het dmg
+  byte-identiek aan de gebouwde; rooktest 9 s), de AppImage op de evo-x2 (rooktest 12 s).
+  Aanpak: concept-release → assets terug downloaden en checksums vergelijken → publiceren →
+  anoniem bereikbaar gecontroleerd. Notities naar het voorbeeld van 0.2.1, met de mededeling
+  dat het cue-timing-deel van 0.2.2 ook in de sidecar zit (checkout bijwerken).
+  Rollback: `gh release delete v0.2.2 --repo amsterdamboomer/Timbre --yes` (zonder
+  `--cleanup-tag`: de tag blijft).
+- **soldr op de 248**: `uv tool install "soldr==0.9.70"` (was 0.9.53; rollback `==0.9.53`).
+  Daarna daar de volledige poort via soldr: `soldr lint --host-only --check` groen
+  (clippy 61 s, Dylint 138 s), `soldr cargo test` 112/112, release, bundel via de
+  soldr-route. `~/.soldr` op de 248 is 4,1 GB (vooraf niet gemeten). De README-pin blijft
+  0.9.69 (conclusie 30-12: pas aanpassen met een `deny.toml` en soldr#5654 gefixt).
+- **Les uit de Linux-rooktest**: in het AppImage is `AppRun` een symlink naar de app-binary,
+  dus het draaiende app-proces heet `AppRun`, niet `timbre`. Controleer op dat proces en
+  gebruik `pgrep -x`/`kill <pid>` — `pkill -f` treft je eigen ssh-regel (31-12 gebeurd).
+- **Werkmap M5 Max** `~/Projecten/Timbre`: fast-forward van `f1b5885` naar `v0.2.2`; alleen
+  `AGENTS.md` botste met de drie ongecommitte notities van 30-12 (soldr 0.9.70-test, PR
+  #8185) — opgelost door beide blokken te houden, inhoud ongewijzigd, nog steeds
+  ongecommit; de stash `notities-30-12 (soldr 0.9.70-test + PR 8185) — vóór sync naar v0.2.2`
+  blijft daar als vangnet.
+- **Schrijfrecht (Patrick, 1-1-2027, in de sessie: "releases bouwen, soldr upgraden")**: de
+  GitHub Release `v0.2.2` aanmaken (dmg + AppImage + notities) en publiceren; soldr op de
+  248 upgraden via uv; de werkmap `~/Projecten/Timbre` op de M5 Max naar `v0.2.2` brengen.
+
 **2026-12-31 — 0.2.2: review- en commitronde (ZCode, M5 Max + evo-x2) — `speaker_sync`
 als standaard, `normalize_cues` afgerond, tag `v0.2.2`.**
 - **Bron**: werkmap op de 248 (pi): 10 gewijzigde + 4 nieuwe bestanden, ongecommit.
@@ -26,7 +58,8 @@ als standaard, `normalize_cues` afgerond, tag `v0.2.2`.**
   --check` (x86_64) groen, 112/112 tests, release + AppImage 0.2.2 gebouwd
   (`~/Timbre/dist/Timbre-x86_64.AppImage`, 10.856.952 B, SHA256 `e3cff52c…0d2`) en 12 s
   gestart op de grafische sessie; Python-tests 45/45 met systeem-Python 3.14. De AppImage
-  is **niet** gepubliceerd; de ASR-sidecar is op Linux niet getest (geen venv/modellen).
+  was op 31-12 **niet** gepubliceerd (de release van 1-1: zie hierboven); de ASR-sidecar
+  is op Linux niet getest (geen venv/modellen).
   **Gevonden en gefixt vóór de tag**: clippy op Linux scoort `pump_generation` op
   complexiteit 30/25 (macOS ≤ 25, zelfde bron) door het `normalize_cues`-blok → eigen
   functie `tidy_generated_cues` + unit-test, gedrag ongewijzigd. `soldr test` blijft rood
@@ -72,7 +105,8 @@ als standaard, `normalize_cues` afgerond, tag `v0.2.2`.**
   naar aanleiding van mijn melding dat herbouwen/installeren daar buiten het recht van
   31-12 viel: de app op de 248 — werkmap naar de tag (stash, remote-URL), review-md,
   bouwen en installeren van `~/Applications/Timbre.app` met de oude bundel als backup ernaast.
-  Scope = Timbre op de 248; niets geïnstalleerd of geüpgraded (soldr blijft daar 0.9.53).
+  Scope = Timbre op de 248; niets geïnstalleerd of geüpgraded (soldr bleef daar 0.9.53 —
+  tot de upgrade later die dag, zie hierboven).
 
 **2026-12-28 — licentie: Apache-2.0.** `Cargo.toml` `license` MIT→`Apache-2.0`;
 canonieke `LICENSE` (apache.org), nieuw `NOTICE` (© 2026 Patrick Bömer (Brainfusion),
